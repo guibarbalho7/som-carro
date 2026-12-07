@@ -181,7 +181,7 @@ let bufNome = '', bufTitulo = '';
 let fila = Promise.resolve();
 
 const $ = id => document.getElementById(id);
-const hex = b => [...new Uint8Array(b.buffer || b)].map(x => x.toString(16).padStart(2,'0')).join('').toUpperCase();
+const hex = b => [...(b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b))].map(x => x.toString(16).padStart(2,'0')).join('').toUpperCase();
 const deHex = s => new Uint8Array((s.replace(/[^0-9a-f]/gi,'').match(/../g) || []).map(h => parseInt(h,16)));
 const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 
@@ -225,7 +225,7 @@ async function abrirGatt() {
     log('Passo 2: lendo serviços…');
     try {
       const todos = await gatt.getPrimaryServices();
-      log('Serviços: ' + todos.map(s => s.uuid.slice(4, 8).toUpperCase()).join(', '));
+      log('Serviços: ' + todos.map(s => String(s.uuid).toUpperCase()).join(', '));
     } catch (e) { log('(não deu para listar todos: ' + textoErro(e) + ')'); }
     passo = '3. serviço FFF0';
     const serv = await gatt.getPrimaryService(SERVICE);
@@ -233,12 +233,7 @@ async function abrirGatt() {
     carac = await serv.getCharacteristic(CHAR);
     const p = carac.properties;
     log('Passo 4 ok. FFF1 permite: ' + ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', '));
-    carac.addEventListener('characteristicvaluechanged', ev => {
-      const v = new Uint8Array(ev.target.value.buffer), h = hex(v);
-      // no modo reserva, ignora valores repetidos e o eco do nosso próprio comando
-      if (modoLeitura && (h === ultimoLido || h === ultimoEnviado)) return;
-      ultimoLido = h; tratar(v);
-    });
+    escutar(carac);
     passo = '5. ativar notificações';
     await ativarRecebimento();
   } catch (e) {
@@ -248,6 +243,37 @@ async function abrirGatt() {
   $('btConectar').textContent = 'Desconectar';
   log('Conectado. Pedindo estado atual (sincronizar)…');
   setTimeout(() => enviar('0103'), 600); // o app original espera 1,5 s antes deste comando
+}
+
+// Escuta as mensagens do rádio. Navegadores diferentes (Edge, Bluefy) entregam o
+// valor de jeitos um pouco diferentes, então aceitamos todos.
+let escutados = new Set(), ultimoEvento = '', ultimoEventoT = 0, recebidos = 0;
+function aoReceber(ev) {
+  const alvo = ev && (ev.target || ev.currentTarget || ev.srcElement);
+  let val = (alvo && alvo.value) || (ev && ev.value) || (carac && carac.value);
+  if (!val) { log('(evento sem dados)'); return; }
+  const v = val instanceof DataView ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength)
+          : new Uint8Array(val.buffer || val);
+  const h = hex(v), agora = Date.now();
+  if (h === ultimoEvento && agora - ultimoEventoT < 40) return; // mesmo evento chegando por dois caminhos
+  ultimoEvento = h; ultimoEventoT = agora;
+  if (modoLeitura && (h === ultimoLido || h === ultimoEnviado)) return;
+  ultimoLido = h; recebidos++; tratar(v);
+}
+function escutar(c) {
+  if (!c || escutados.has(c)) return;
+  escutados.add(c);
+  c.addEventListener('characteristicvaluechanged', aoReceber);
+  if (!c.oncharacteristicvaluechanged) c.oncharacteristicvaluechanged = aoReceber;
+}
+// Se em 4 s nada chegar, lê o valor atual uma vez e avisa no registro
+function verificarRecebimento() {
+  setTimeout(async () => {
+    if (recebidos > 0 || !carac) return;
+    log('Nenhuma mensagem do rádio em 4 s. Tentando ler o valor atual…');
+    try { const v = await carac.readValue(); log('Leitura direta: ' + hex(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))); }
+    catch (e) { log('Leitura direta falhou: ' + textoErro(e)); }
+  }, 4000);
 }
 
 // Liga o recebimento de dados do rádio. O CarLive escreve "ligar" em todos os
@@ -260,7 +286,7 @@ async function ativarRecebimento() {
     log('Descritores da FFF1: ' + (descs.map(d => d.uuid.slice(4, 8).toUpperCase()).join(', ') || 'nenhum'));
   } catch (e) { log('(sem lista de descritores: ' + textoErro(e) + ')'); }
 
-  try { await carac.startNotifications(); log('Passo 5: recebimento ativado ✔'); return; }
+  try { escutar(await carac.startNotifications()); log('Passo 5: recebimento ativado ✔'); verificarRecebimento(); return; }
   catch (e) { log('Passo 5, tentativa 1 falhou: ' + textoErro(e)); }
 
   // Tentativa 2: escrever "ligar" (01 00) nos descritores fora do padrão, como o CarLive faz
@@ -269,7 +295,7 @@ async function ativarRecebimento() {
     try { await d.writeValue(new Uint8Array([1, 0])); log('Escrevi 01 00 no descritor ' + d.uuid.slice(4, 8)); }
     catch (e) { log('Descritor ' + d.uuid.slice(4, 8) + ' recusou: ' + textoErro(e)); }
   }
-  try { await carac.startNotifications(); log('Passo 5: recebimento ativado na tentativa 2 ✔'); return; }
+  try { escutar(await carac.startNotifications()); log('Passo 5: recebimento ativado na tentativa 2 ✔'); verificarRecebimento(); return; }
   catch (e) { log('Passo 5, tentativa 2 falhou: ' + textoErro(e)); }
 
   // Tentativa 3: ler a FFF1 de tempos em tempos (pega pelo menos o estado mais recente)
