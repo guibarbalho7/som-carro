@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>Controle Som do Carro</title>
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #15191f; --panel2: #1d232b; --line: #2a313b;
+    --txt: #eef2f6; --dim: #8b96a3; --acc: #3ea6ff; --ok: #39d98a; --bad: #ff5d5d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: max(12px, env(safe-area-inset-top)) 14px 40px; max-width: 900px; margin: 0 auto; }
+  button { font: inherit; color: var(--txt); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 10px; cursor: pointer; min-height: 52px; }
+  button:active { transform: scale(.97); }
+  button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  button:disabled { opacity: .4; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grid { display: grid; gap: 10px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-top: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  header { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
+  .dot.ok { background: var(--ok); }
+  #status { color: var(--dim); font-size: 14px; }
+
+  /* visor */
+  #visor { text-align: center; padding: 22px 14px; }
+  #fonte { color: var(--acc); font-weight: 700; letter-spacing: .12em; font-size: 15px; }
+  #musica { font-size: clamp(30px, 7vw, 64px); font-weight: 800; line-height: 1.1; margin: 12px 0 6px;
+    word-break: break-word; min-height: 1.1em; }
+  #faixa { color: var(--dim); font-size: 18px; }
+  .barra { height: 8px; background: var(--panel2); border-radius: 8px; overflow: hidden; margin: 16px 0 6px; }
+  .barra > div { height: 100%; width: 0; background: var(--acc); transition: width .4s; }
+  .tempos { display: flex; justify-content: space-between; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #volNum { font-size: 22px; font-weight: 700; min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; accent-color: var(--acc); height: 32px; }
+
+  /* tela cheia do visor */
+  body.cheio > *:not(#visorCard) { display: none !important; }
+  body.cheio #visorCard { position: fixed; inset: 0; margin: 0; border: 0; border-radius: 0;
+    display: flex; flex-direction: column; justify-content: center; }
+  body.cheio #musica { font-size: clamp(44px, 11vw, 140px); }
+  body.cheio #faixa, body.cheio .tempos { font-size: 26px; }
+  #sairCheio { display: none; position: fixed; top: 12px; right: 12px; min-height: 40px; padding: 8px 14px; }
+  body.cheio #sairCheio { display: block; }
+
+  .cor { min-height: 58px; border-width: 2px; font-weight: 700; color: #000; }
+  .cor.on { outline: 3px solid #fff; outline-offset: 2px; }
+  .sel { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sel label { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px;
+    background: var(--panel2); border: 1px solid var(--line); font-size: 14px; }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: #000; color: #9fe2b7;
+    border-radius: 10px; padding: 10px; height: 200px; overflow: auto; white-space: pre-wrap; }
+  input[type=text] { flex: 1; font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--txt); font-family: ui-monospace, Consolas, monospace; }
+  .aviso { color: #ffcf5c; font-size: 14px; line-height: 1.4; }
+  small { color: var(--dim); }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>Som do Carro</h1>
+  <button id="btTodos">Buscar todos</button>
+  <button id="btConectar">Conectar</button>
+</header>
+<div id="status">Desconectado</div>
+<div id="semBT" class="aviso" hidden>
+  Este navegador não tem Web Bluetooth. Use o Chrome (Windows ou Android) ou, no iPhone, o app Bluefy.
+</div>
+
+<!-- VISOR -->
+<div class="card" id="visorCard">
+  <button id="sairCheio">Sair</button>
+  <div id="visor">
+    <div id="fonte">—</div>
+    <div id="musica">Nenhuma música</div>
+    <div id="faixa"></div>
+    <div class="barra"><div id="progresso"></div></div>
+    <div class="tempos"><span id="tAtual">0:00</span><span id="tTotal">0:00</span></div>
+  </div>
+  <button id="btCheio" style="width:100%">Visor em tela cheia</button>
+</div>
+
+<!-- CONTROLES -->
+<div class="card">
+  <h2>Reprodução</h2>
+  <div class="grid g4">
+    <button data-cmd="0101">⏻ Ligar/Desl.</button>
+    <button data-cmd="030100">⏮ Anterior</button>
+    <button id="btPlay">⏯ Play/Pausa</button>
+    <button data-cmd="030200">⏭ Próxima</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Volume</h2>
+  <div class="row">
+    <button id="volMenos" style="min-width:64px">−</button>
+    <input type="range" id="vol" min="0" max="40" value="0">
+    <button id="volMais" style="min-width:64px">+</button>
+    <div id="volNum">—</div>
+    <button data-cmd="0901" id="btMute">🔇 Mudo</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Fonte</h2>
+  <div class="grid g4">
+    <button data-cmd="0805" data-fonte="5">Bluetooth</button>
+    <button data-cmd="0802" data-fonte="2">USB</button>
+    <button data-cmd="0806" data-fonte="6">AUX</button>
+    <button data-cmd="0804" data-fonte="4">Rádio FM</button>
+  </div>
+</div>
+
+<!-- LUZES -->
+<div class="card">
+  <h2>Cor do painel</h2>
+  <div class="grid g4" id="cores"></div>
+  <div class="card" style="background:var(--panel2)">
+    <h2>Automático personalizado</h2>
+    <div class="row">
+      <span>Trocar a cada</span>
+      <input type="range" id="velo" min="150" max="5000" step="50" value="800">
+      <b id="veloTxt" style="min-width:70px">0,8 s</b>
+    </div>
+    <div class="sel" id="corSel" style="margin:10px 0"></div>
+    <div class="row">
+      <button id="btCiclo" style="flex:1">▶ Iniciar ciclo</button>
+      <label class="row" style="gap:6px"><input type="checkbox" id="aleatorio"> ordem aleatória</label>
+    </div>
+    <small>O app manda as cores fixas em sequência no ritmo que você escolher. Se o rádio começar a ignorar trocas, aumente o intervalo.</small>
+  </div>
+</div>
+
+<!-- TESTES -->
+<div class="card">
+  <h2>Testes (bytes em hexadecimal)</h2>
+  <div class="row">
+    <input type="text" id="hexIn" placeholder="ex.: 0E0103">
+    <button id="btEnviar">Enviar</button>
+    <button id="btSync">Sincronizar</button>
+  </div>
+  <button id="btCopiar" style="width:100%;margin-top:10px">📋 Copiar registro (para mandar ao Claude)</button>
+  <div id="log" style="margin-top:10px"></div>
+</div>
+
+<script>
+// ===== Protocolo (extraído do CarLive 2.290) =====
+const SERVICE = 0xfff0, CHAR = 0xfff1, EMPRESA = 0x445a; // dados de fabricante começam com 5A44
+const FONTES = {1:'MODO',2:'USB',3:'CARTÃO SD',4:'RÁDIO FM',5:'BLUETOOTH',6:'AUX',7:'DAB',12:'AM'};
+const CORES = [ // índice usado no comando 0E <tipo> <índice>
+  {i:1, nome:'Vermelho', css:'#ff3b3b'}, {i:2, nome:'Verde', css:'#33e07a'},
+  {i:3, nome:'Azul', css:'#2f6bff'},     {i:4, nome:'Amarelo', css:'#ffd400'},
+  {i:5, nome:'Azul claro', css:'#36d6ff'}, {i:6, nome:'Roxo', css:'#c04dff'},
+  {i:7, nome:'Branco', css:'#ffffff'},
+];
+
+let dispositivo, carac, tocando = false, tipoLuz = 1, volMax = 40;
+let bufNome = '', bufTitulo = '';
+let fila = Promise.resolve();
+
+const $ = id => document.getElementById(id);
+const hex = b => [...new Uint8Array(b.buffer || b)].map(x => x.toString(16).padStart(2,'0')).join('').toUpperCase();
+const deHex = s => new Uint8Array((s.replace(/[^0-9a-f]/gi,'').match(/../g) || []).map(h => parseInt(h,16)));
+const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+function log(txt) {
+  const el = $('log'); const t = new Date().toLocaleTimeString();
+  el.textContent += `${t}  ${txt}\n`;
+  if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000);
+  el.scrollTop = el.scrollHeight;
+}
+function status(txt, ok) { $('status').textContent = txt; $('dot').classList.toggle('ok', !!ok); }
+
+// ===== Conexão =====
+// todos = true mostra qualquer aparelho Bluetooth por perto.
+// Cada busca precisa partir direto de um clique (regra do navegador).
+async function conectar(todos) {
+  if (!navigator.bluetooth) { $('semBT').hidden = false; return; }
+  try {
+    status(todos ? 'Mostrando todos os aparelhos…' : 'Procurando o rádio…');
+    dispositivo = await navigator.bluetooth.requestDevice(todos
+      ? { acceptAllDevices: true, optionalServices: [SERVICE] }
+      : { filters: [{ manufacturerData: [{ companyIdentifier: EMPRESA }] }, { services: [SERVICE] }],
+          optionalServices: [SERVICE] });
+    log('Escolhido: ' + (dispositivo.name || '(sem nome)') + ' — id ' + dispositivo.id);
+    dispositivo.addEventListener('gattserverdisconnected', aoDesconectar);
+    await abrirGatt();
+  } catch (e) {
+    log('ERRO ' + e.name + ': ' + e.message);
+    if (e.name === 'NotFoundError') status('Rádio não encontrado ou busca cancelada. Tente "Buscar todos".');
+    else if (/service/i.test(e.message)) status('Esse aparelho não tem o serviço do rádio (FFF0). Escolha outro.');
+    else status('Erro: ' + e.message);
+  }
+}
+
+async function abrirGatt() {
+  status('Conectando a ' + (dispositivo.name || 'rádio') + '…');
+  let passo = '1. conectar';
+  try {
+    log('Passo 1: conectando…');
+    const gatt = await dispositivo.gatt.connect();
+    passo = '2. listar serviços';
+    log('Passo 2: lendo serviços…');
+    try {
+      const todos = await gatt.getPrimaryServices();
+      log('Serviços: ' + todos.map(s => s.uuid.slice(4, 8).toUpperCase()).join(', '));
+    } catch (e) { log('(não deu para listar todos: ' + e.message + ')'); }
+    passo = '3. serviço FFF0';
+    const serv = await gatt.getPrimaryService(SERVICE);
+    passo = '4. característica FFF1';
+    carac = await serv.getCharacteristic(CHAR);
+    const p = carac.properties;
+    log('Passo 4 ok. FFF1 permite: ' + ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', '));
+    carac.addEventListener('characteristicvaluechanged', ev => {
+      const v = new Uint8Array(ev.target.value.buffer), h = hex(v);
+      // no modo reserva, ignora valores repetidos e o eco do nosso próprio comando
+      if (modoLeitura && (h === ultimoLido || h === ultimoEnviado)) return;
+      ultimoLido = h; tratar(v);
+    });
+    passo = '5. ativar notificações';
+    await ativarRecebimento();
+  } catch (e) {
+    throw new Error(`falhou no passo ${passo}: ${e.message}`);
+  }
+  status('Conectado: ' + (dispositivo.name || 'rádio'), true);
+  $('btConectar').textContent = 'Desconectar';
+  log('Conectado. Pedindo estado atual (sincronizar)…');
+  setTimeout(() => enviar('0103'), 600); // o app original espera 1,5 s antes deste comando
+}
+
+// Liga o recebimento de dados do rádio. O CarLive escreve "ligar" em todos os
+// descritores da FFF1; o Windows é mais exigente, então tentamos vários caminhos.
+let leitura = null, ultimoLido = '', ultimoEnviado = '', modoLeitura = false;
+async function ativarRecebimento() {
+  let descs = [];
+  try {
+    descs = await carac.getDescriptors();
+    log('Descritores da FFF1: ' + (descs.map(d => d.uuid.slice(4, 8).toUpperCase()).join(', ') || 'nenhum'));
+  } catch (e) { log('(sem lista de descritores: ' + e.message + ')'); }
+
+  try { await carac.startNotifications(); log('Passo 5: recebimento ativado ✔'); return; }
+  catch (e) { log('Passo 5, tentativa 1 falhou: ' + e.message); }
+
+  // Tentativa 2: escrever "ligar" (01 00) nos descritores fora do padrão, como o CarLive faz
+  for (const d of descs) {
+    if (d.uuid.startsWith('00002902')) continue; // o navegador não deixa escrever neste
+    try { await d.writeValue(new Uint8Array([1, 0])); log('Escrevi 01 00 no descritor ' + d.uuid.slice(4, 8)); }
+    catch (e) { log('Descritor ' + d.uuid.slice(4, 8) + ' recusou: ' + e.message); }
+  }
+  try { await carac.startNotifications(); log('Passo 5: recebimento ativado na tentativa 2 ✔'); return; }
+  catch (e) { log('Passo 5, tentativa 2 falhou: ' + e.message); }
+
+  // Tentativa 3: ler a FFF1 de tempos em tempos (pega pelo menos o estado mais recente)
+  if (carac.properties.read) {
+    log('Passo 5: usando leitura periódica (modo reserva).');
+    modoLeitura = true;
+    // a leitura entra na mesma fila dos comandos, para não dar "operation already in progress"
+    leitura = setInterval(() => {
+      fila = fila.then(async () => { try { if (carac) await carac.readValue(); } catch (e) {} });
+    }, 700);
+  } else {
+    log('Passo 5: o rádio não permite leitura. Por enquanto, a página só envia comandos.');
+  }
+}
+
+function aoDesconectar() {
+  if (leitura) clearInterval(leitura); leitura = null; modoLeitura = false;
+  carac = null; pararCiclo();
+  status('Desconectado'); $('btConectar').textContent = 'Conectar';
+  log('Desconectado.');
+}
+
+function enviar(h) {
+  const dados = typeof h === 'string' ? deHex(h) : h;
+  fila = fila.then(async () => {
+    if (!carac) { log('(não conectado) ' + hex(dados)); return; }
+    try {
+      const p = carac.properties;
+      try {
+        if (p.write) await carac.writeValueWithResponse(dados);
+        else await carac.writeValueWithoutResponse(dados);
+      } catch (e1) { // tenta o outro tipo de escrita
+        if (p.write) await carac.writeValueWithoutResponse(dados);
+        else await carac.writeValueWithResponse(dados);
+      }
+      ultimoEnviado = hex(dados);
+      log('→ ' + ultimoEnviado);
+    } catch (e) { log('ERRO ao enviar ' + hex(dados) + ': ' + e.message); }
+  });
+  return fila;
+}
+
+// ===== Mensagens do rádio =====
+function tratar(b) {
+  const h = hex(b);
+  log('← ' + h);
+  const P = p => h.startsWith(p);
+  const num = (a, z) => parseInt(h.slice(a, z), 16);
+
+  if (P('0800')) { $('fonte').textContent = 'DESLIGADO'; return; }
+  if (P('08') && h.length >= 4) { mostrarFonte(num(2,4)); return; }
+  if (P('010201')) { tocando = true; return; }
+  if (P('010202')) { tocando = false; return; }
+  if (P('0403')) { // volume e volume máximo
+    const v = num(4,6); if (h.length >= 8) volMax = num(6,8) || volMax;
+    $('vol').max = volMax; $('vol').value = v; $('volNum').textContent = v; return; }
+  if (P('090101')) { $('btMute').classList.add('on'); return; }
+  if (P('090100')) { $('btMute').classList.remove('on'); return; }
+  // nome da música: vários pacotes, texto em UTF-16
+  if (P('0C010000')) { bufNome += h.slice(8); mostrarMusica(utf16(bufNome)); bufNome = ''; return; }
+  if (P('0C010001')) { bufNome += h.slice(8); return; }
+  if (P('0C010100')) { bufTitulo += h.slice(8); mostrarMusica(utf8(bufTitulo)); bufTitulo = ''; return; }
+  if (P('0C010101')) { bufTitulo += h.slice(8); return; }
+  if (P('0305')) { bufNome = ''; $('faixa').textContent = 'Faixa ' + num(4,8); return; }
+  if (P('0405') && h.length >= 12) {
+    const pos = num(4,8), dur = num(8,12);
+    $('tAtual').textContent = mmss(pos); $('tTotal').textContent = mmss(dur);
+    $('progresso').style.width = dur ? (100*pos/dur) + '%' : 0; return; }
+  if (P('0D01')) { mostrarMusica((num(4,8)/100).toFixed(1) + ' MHz'); return; }
+  if (/^0E0[1-5]/.test(h)) { tipoLuz = b[1]; log(`(tipo de luz = ${tipoLuz})`); return; }
+}
+function utf16(hx) {
+  const by = deHex(hx); let n = by.length; while (n > 0 && by[n-1] === 0) n--; if (n % 2) n++;
+  return new TextDecoder('utf-16le').decode(by.slice(0, n)).replace(/\0/g, '').trim();
+}
+function utf8(hx) { return new TextDecoder('utf-8').decode(deHex(hx)).replace(/\0/g, '').trim(); }
+function mostrarMusica(t) { $('musica').textContent = t || '—'; }
+function mostrarFonte(n) {
+  $('fonte').textContent = FONTES[n] || ('FONTE ' + n);
+  document.querySelectorAll('[data-fonte]').forEach(x => x.classList.toggle('on', +x.dataset.fonte === n));
+}
+
+// ===== Cores =====
+let corAtual = 0, timer = null, passo = 0;
+function enviarCor(i) {
+  enviar(new Uint8Array([0x0E, tipoLuz, i]));
+  corAtual = i;
+  document.querySelectorAll('.cor').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
+}
+function montarCores() {
+  for (const c of CORES) {
+    const bt = document.createElement('button');
+    bt.className = 'cor'; bt.textContent = c.nome; bt.dataset.i = c.i; bt.style.background = c.css;
+    bt.onclick = () => { pararCiclo(); enviarCor(c.i); };
+    $('cores').append(bt);
+    const lb = document.createElement('label');
+    lb.innerHTML = `<input type="checkbox" value="${c.i}" checked> <span style="color:${c.css}">●</span> ${c.nome}`;
+    $('corSel').append(lb);
+  }
+  const auto = document.createElement('button');
+  auto.textContent = 'Auto (original)'; auto.onclick = () => { pararCiclo(); enviar(new Uint8Array([0x0E, tipoLuz, 8])); };
+  $('cores').append(auto);
+}
+function iniciarCiclo() {
+  const lista = [...$('corSel').querySelectorAll('input:checked')].map(x => +x.value);
+  if (lista.length < 2) { alert('Marque pelo menos 2 cores.'); return; }
+  pararCiclo(); passo = 0;
+  const tick = () => {
+    let i;
+    if ($('aleatorio').checked) { do { i = lista[Math.floor(Math.random()*lista.length)]; } while (i === corAtual && lista.length > 1); }
+    else i = lista[passo++ % lista.length];
+    enviarCor(i);
+  };
+  tick(); timer = setInterval(tick, +$('velo').value);
+  $('btCiclo').textContent = '■ Parar ciclo'; $('btCiclo').classList.add('on');
+}
+function pararCiclo() {
+  if (timer) clearInterval(timer); timer = null;
+  $('btCiclo').textContent = '▶ Iniciar ciclo'; $('btCiclo').classList.remove('on');
+}
+
+// ===== Ligações da interface =====
+$('btConectar').onclick = () => (dispositivo && dispositivo.gatt.connected) ? dispositivo.gatt.disconnect() : conectar(false);
+$('btTodos').onclick = () => conectar(true);
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => enviar(b.dataset.cmd));
+$('btPlay').onclick = () => enviar(tocando ? '010202' : '010201');
+$('vol').onchange = e => enviar(new Uint8Array([4, 3, +e.target.value]));
+function mudarVol(d) { // o CarLive só usa "definir volume" (04 03 VV)
+  const v = Math.max(0, Math.min(+$('vol').max, +$('vol').value + d));
+  $('vol').value = v; $('volNum').textContent = v; enviar(new Uint8Array([4, 3, v]));
+}
+$('volMenos').onclick = () => mudarVol(-1);
+$('volMais').onclick = () => mudarVol(+1);
+$('vol').oninput = e => $('volNum').textContent = e.target.value;
+$('velo').oninput = e => { $('veloTxt').textContent = (e.target.value/1000).toLocaleString('pt-BR') + ' s'; if (timer) iniciarCiclo(); };
+$('btCiclo').onclick = () => timer ? pararCiclo() : iniciarCiclo();
+$('btEnviar').onclick = () => enviar($('hexIn').value);
+$('btSync').onclick = () => enviar('0103');
+$('btCopiar').onclick = async () => {
+  const txt = $('log').textContent;
+  try { await navigator.clipboard.writeText(txt); }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  $('btCopiar').textContent = '✔ Copiado! Agora cole no chat com Ctrl + V';
+  setTimeout(() => $('btCopiar').textContent = '📋 Copiar registro (para mandar ao Claude)', 4000);
+};
+$('btCheio').onclick = async () => {
+  document.body.classList.add('cheio');
+  try { await document.documentElement.requestFullscreen?.(); } catch {}
+  try { await navigator.wakeLock?.request('screen'); } catch {}
+};
+$('sairCheio').onclick = () => { document.body.classList.remove('cheio'); document.fullscreenElement && document.exitFullscreen(); };
+if (!navigator.bluetooth) $('semBT').hidden = false;
+montarCores();
+log('Pronto. Clique em Conectar com o rádio ligado e o CarLive fechado.');
+</script>
+</body>
+</html>
