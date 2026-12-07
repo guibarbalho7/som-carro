@@ -156,7 +156,18 @@
 
 <script>
 // ===== Protocolo (extraído do CarLive 2.290) =====
-const SERVICE = 0xfff0, CHAR = 0xfff1, EMPRESA = 0x445a; // dados de fabricante começam com 5A44
+// UUIDs completos: alguns navegadores (como o Bluefy) não aceitam a forma curta
+const SERVICE = '0000fff0-0000-1000-8000-00805f9b34fb', CHAR = '0000fff1-0000-1000-8000-00805f9b34fb';
+// Mostra qualquer tipo de erro por extenso (o Bluefy às vezes manda erros sem "message")
+function textoErro(e) {
+  if (!e) return 'erro desconhecido';
+  if (typeof e === 'string') return e;
+  const partes = [e.name, e.message, e.code].filter(x => x !== undefined && x !== '');
+  if (partes.length) return partes.join(': ');
+  try { return JSON.stringify(e); } catch { return String(e); }
+}
+window.addEventListener('error', ev => log('ERRO na página: ' + ev.message));
+window.addEventListener('unhandledrejection', ev => log('ERRO: ' + textoErro(ev.reason)));
 const FONTES = {1:'MODO',2:'USB',3:'CARTÃO SD',4:'RÁDIO FM',5:'BLUETOOTH',6:'AUX',7:'DAB',12:'AM'};
 const CORES = [ // índice usado no comando 0E <tipo> <índice>
   {i:1, nome:'Vermelho', css:'#ff3b3b'}, {i:2, nome:'Verde', css:'#33e07a'},
@@ -189,18 +200,18 @@ async function conectar(todos) {
   if (!navigator.bluetooth) { $('semBT').hidden = false; return; }
   try {
     status(todos ? 'Mostrando todos os aparelhos…' : 'Procurando o rádio…');
+    // filtro pelo nome que o rádio anuncia ("RS-2751BR PLUS-APP"); funciona no Edge, Chrome e Bluefy
     dispositivo = await navigator.bluetooth.requestDevice(todos
       ? { acceptAllDevices: true, optionalServices: [SERVICE] }
-      : { filters: [{ manufacturerData: [{ companyIdentifier: EMPRESA }] }, { services: [SERVICE] }],
-          optionalServices: [SERVICE] });
+      : { filters: [{ namePrefix: 'RS-2751' }, { services: [SERVICE] }], optionalServices: [SERVICE] });
     log('Escolhido: ' + (dispositivo.name || '(sem nome)') + ' — id ' + dispositivo.id);
     dispositivo.addEventListener('gattserverdisconnected', aoDesconectar);
     await abrirGatt();
   } catch (e) {
-    log('ERRO ' + e.name + ': ' + e.message);
-    if (e.name === 'NotFoundError') status('Rádio não encontrado ou busca cancelada. Tente "Buscar todos".');
-    else if (/service/i.test(e.message)) status('Esse aparelho não tem o serviço do rádio (FFF0). Escolha outro.');
-    else status('Erro: ' + e.message);
+    const msg = textoErro(e);
+    log('ERRO: ' + msg);
+    if (e && e.name === 'NotFoundError') status('Rádio não encontrado ou busca cancelada. Tente "Buscar todos".');
+    else status('Erro: ' + msg);
   }
 }
 
@@ -215,7 +226,7 @@ async function abrirGatt() {
     try {
       const todos = await gatt.getPrimaryServices();
       log('Serviços: ' + todos.map(s => s.uuid.slice(4, 8).toUpperCase()).join(', '));
-    } catch (e) { log('(não deu para listar todos: ' + e.message + ')'); }
+    } catch (e) { log('(não deu para listar todos: ' + textoErro(e) + ')'); }
     passo = '3. serviço FFF0';
     const serv = await gatt.getPrimaryService(SERVICE);
     passo = '4. característica FFF1';
@@ -231,7 +242,7 @@ async function abrirGatt() {
     passo = '5. ativar notificações';
     await ativarRecebimento();
   } catch (e) {
-    throw new Error(`falhou no passo ${passo}: ${e.message}`);
+    throw new Error(`falhou no passo ${passo}: ${textoErro(e)}`);
   }
   status('Conectado: ' + (dispositivo.name || 'rádio'), true);
   $('btConectar').textContent = 'Desconectar';
@@ -247,19 +258,19 @@ async function ativarRecebimento() {
   try {
     descs = await carac.getDescriptors();
     log('Descritores da FFF1: ' + (descs.map(d => d.uuid.slice(4, 8).toUpperCase()).join(', ') || 'nenhum'));
-  } catch (e) { log('(sem lista de descritores: ' + e.message + ')'); }
+  } catch (e) { log('(sem lista de descritores: ' + textoErro(e) + ')'); }
 
   try { await carac.startNotifications(); log('Passo 5: recebimento ativado ✔'); return; }
-  catch (e) { log('Passo 5, tentativa 1 falhou: ' + e.message); }
+  catch (e) { log('Passo 5, tentativa 1 falhou: ' + textoErro(e)); }
 
   // Tentativa 2: escrever "ligar" (01 00) nos descritores fora do padrão, como o CarLive faz
   for (const d of descs) {
     if (d.uuid.startsWith('00002902')) continue; // o navegador não deixa escrever neste
     try { await d.writeValue(new Uint8Array([1, 0])); log('Escrevi 01 00 no descritor ' + d.uuid.slice(4, 8)); }
-    catch (e) { log('Descritor ' + d.uuid.slice(4, 8) + ' recusou: ' + e.message); }
+    catch (e) { log('Descritor ' + d.uuid.slice(4, 8) + ' recusou: ' + textoErro(e)); }
   }
   try { await carac.startNotifications(); log('Passo 5: recebimento ativado na tentativa 2 ✔'); return; }
-  catch (e) { log('Passo 5, tentativa 2 falhou: ' + e.message); }
+  catch (e) { log('Passo 5, tentativa 2 falhou: ' + textoErro(e)); }
 
   // Tentativa 3: ler a FFF1 de tempos em tempos (pega pelo menos o estado mais recente)
   if (carac.properties.read) {
@@ -296,7 +307,7 @@ function enviar(h) {
       }
       ultimoEnviado = hex(dados);
       log('→ ' + ultimoEnviado);
-    } catch (e) { log('ERRO ao enviar ' + hex(dados) + ': ' + e.message); }
+    } catch (e) { log('ERRO ao enviar ' + hex(dados) + ': ' + textoErro(e)); }
   });
   return fila;
 }
