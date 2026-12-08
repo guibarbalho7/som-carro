@@ -125,7 +125,15 @@
 <!-- EXTRAS (comandos encontrados no CarLive que ele não mostra na tela) -->
 <div class="card">
   <h2>Música no pendrive</h2>
-  <div class="grid" style="grid-template-columns:1fr 1fr">
+  <div class="grid g3" style="margin-bottom:10px">
+    <button data-cmd="0203">🔁 Repetir</button>
+    <button data-cmd="0204">🔀 Aleatório</button>
+    <button data-cmd="0202">⏩ Introdução</button>
+    <button data-cmd="0205">⏪ −10 faixas</button>
+    <button data-cmd="0206">+10 faixas ⏩</button>
+  </div>
+  <small>Repetir, aleatório e introdução ligam e desligam a cada toque. Funcionam com o rádio no pendrive (são as teclas 2 a 6 do controle).</small>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:10px">
     <button id="btRetroceder">◀◀ Retroceder</button>
     <button id="btAvancar">Avançar ▶▶</button>
   </div>
@@ -518,20 +526,11 @@ function segurar(bt, cod) {
 segurar($('btRetroceder'), 6); segurar($('btAvancar'), 7);
 // ===== Laboratório =====
 const TESTES = [
-  ['Teclas 1–6 do controle (deixe o rádio no PENDRIVE)', [
-    ['0202', 'Tecla 2 = INT (introdução)?'],
-    ['0203', 'Tecla 3 = RPT (repetir)?'],
-    ['0204', 'Tecla 4 = RDM (aleatório)?'],
-    ['0205', 'Tecla 5 = −10 faixas?'],
-    ['0206', 'Tecla 6 = +10 faixas?'],
-    ['020501', 'Tecla 5 segurada = pasta anterior?'],
-    ['020601', 'Tecla 6 segurada = próxima pasta?'],
-  ]],
-  ['Repetir / aleatório, outras formas', [
-    ['0406', 'Comando de repetição sem valor'],
-    ['0407', 'Grupo 04, opção 7'],
-    ['0408', 'Grupo 04, opção 8'],
-    ['040604', 'Repetição com valor 4'],
+  ['Lista de músicas do pendrive (precisa do nome da música funcionando)', [
+    ['0C02', 'Pedir lista de músicas?'],
+    ['0C0200', 'Pedir lista, forma 2'],
+    ['0C0201', 'Pedir lista, forma 3'],
+    ['0C01', 'Pedir nome da música atual?'],
   ]],
 ];
 (function montarLab() {
