@@ -197,6 +197,13 @@
   </div>
 </div>
 
+<!-- LABORATÓRIO: testes para descobrir funções que o CarLive não usa -->
+<div class="card">
+  <h2>Laboratório</h2>
+  <small>Toque em um teste, olhe o rádio e anote o que mudou (ou "nada"). Depois me mande os números com o resultado. Nenhum destes testes deve estragar o rádio. No máximo, algum pode mudar um ajuste.</small>
+  <div id="lab" style="margin-top:10px"></div>
+</div>
+
 <!-- TESTES -->
 <div class="card">
   <h2>Testes (bytes em hexadecimal)</h2>
@@ -506,6 +513,61 @@ function segurar(bt, cod) {
   bt.addEventListener('pointerleave', fim); bt.addEventListener('pointercancel', fim);
 }
 segurar($('btRetroceder'), 6); segurar($('btAvancar'), 7);
+// ===== Laboratório =====
+const TESTES = [
+  ['Cor sem aviso no visor', [
+    ['0E0103', 'Referência: azul normal (deve mostrar BLUE)'],
+    ['0E0003', 'Azul, "tipo 0" (existe no código)'],
+    ['0E0603', 'Azul, "tipo 6" (outro modelo)'],
+    ['0E010300', 'Azul com um byte extra no fim'],
+    ['0E010301', 'Azul com byte extra 01'],
+    ['0E0700', 'Comando "RGB" de outro modelo'],
+  ]],
+  ['Velocidade do automático nativo', [
+    ['0E0108', 'Referência: automático normal'],
+    ['0E010801', 'Automático + 01 (mais rápido?)'],
+    ['0E010805', 'Automático + 05'],
+    ['0E01080A', 'Automático + 0A'],
+    ['0E010820', 'Automático + 20'],
+    ['0E0608', 'Automático, "tipo 6"'],
+  ]],
+  ['Pastas (DIR− / DIR+)', [
+    ['0308', 'Pasta seguinte? ("ch_add" no código)'],
+    ['0309', 'Pasta anterior? ("ch_sub" no código)'],
+    ['030301', '−10 com "segurar"'],
+    ['030401', '+10 com "segurar"'],
+  ]],
+  ['Botão DISP do controle', [
+    ['0603', 'Grupo do relógio, opção 3'],
+    ['0604', 'Grupo do relógio, opção 4'],
+    ['0502', 'Grupo do SEL, opção 2'],
+    ['0503', 'Grupo do SEL, opção 3'],
+    ['0F01', 'Grupo 0F (não usado pelo CarLive)'],
+    ['1001', 'Grupo 10 (não usado pelo CarLive)'],
+    ['1101', 'Grupo 11 (não usado pelo CarLive)'],
+    ['1201', 'Grupo 12 (não usado pelo CarLive)'],
+  ]],
+  ['Escolher música pelo número', [
+    ['0104', 'Toque longo no ⏻ (abre o seletor de faixa?)'],
+    ['03050005', 'Tocar a faixa 5 direto'],
+  ]],
+];
+(function montarLab() {
+  let n = 0;
+  for (const [titulo, itens] of TESTES) {
+    const h = document.createElement('div');
+    h.innerHTML = `<b style="display:block;margin:12px 0 6px">${titulo}</b>`;
+    $('lab').append(h);
+    const g = document.createElement('div'); g.className = 'grid g3'; $('lab').append(g);
+    for (const [cmd, desc] of itens) {
+      const num = ++n, bt = document.createElement('button');
+      bt.style.textAlign = 'left'; bt.style.fontSize = '14px';
+      bt.innerHTML = `<b>#${num}</b> ${desc}<br><small>${cmd.match(/../g).join(' ')}</small>`;
+      bt.onclick = () => { log(`TESTE #${num}: ${desc}`); enviar(cmd); bt.classList.add('on'); };
+      g.append(bt);
+    }
+  }
+})();
 $('btSync').onclick = () => enviar('0103');
 $('btCopiar').onclick = async () => {
   const txt = $('log').textContent;
