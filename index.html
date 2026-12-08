@@ -122,6 +122,61 @@
   </div>
 </div>
 
+<!-- EXTRAS (comandos encontrados no CarLive que ele não mostra na tela) -->
+<div class="card">
+  <h2>Modo de reprodução</h2>
+  <div class="grid g4">
+    <button data-cmd="040600">🔁 Repetir todas</button>
+    <button data-cmd="040602">🔂 Repetir uma</button>
+    <button data-cmd="040603">🔀 Aleatório</button>
+    <button data-cmd="040601">⏩ Introdução</button>
+  </div>
+  <div class="grid g4" style="margin-top:10px">
+    <button data-cmd="0303">⏪ −10 faixas</button>
+    <button data-cmd="0304">+10 faixas ⏩</button>
+    <button id="btRetroceder">◀◀ Retroceder</button>
+    <button id="btAvancar">Avançar ▶▶</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="numFaixa" inputmode="numeric" placeholder="Nº da faixa" style="font-family:inherit">
+    <button id="btIrFaixa">Tocar faixa</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Visor e ajustes do rádio</h2>
+  <div class="grid g3">
+    <button data-cmd="0601">🕒 Visor: relógio</button>
+    <button id="btAcertarHora">Acertar hora pelo celular</button>
+    <button data-cmd="0501">SEL (menu do rádio)</button>
+    <button data-cmd="0404">Loudness</button>
+    <button data-cmd="0104">⏻ Toque longo</button>
+  </div>
+  <h2 style="margin-top:14px">Equalizador</h2>
+  <div class="grid g3">
+    <button data-cmd="0B00">Normal</button>
+    <button data-cmd="0B01">Pop</button>
+    <button data-cmd="0B02">Rock</button>
+    <button data-cmd="0B03">Jazz</button>
+    <button data-cmd="0B04">Clássico</button>
+    <button data-cmd="0B05">Country</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Rádio FM</h2>
+  <div class="grid g3">
+    <button data-cmd="0201">M1</button><button data-cmd="0202">M2</button><button data-cmd="0203">M3</button>
+    <button data-cmd="0204">M4</button><button data-cmd="0205">M5</button><button data-cmd="0206">M6</button>
+  </div>
+  <div class="grid g3" style="margin-top:10px">
+    <button data-cmd="0701">Banda (FM1/2/3)</button>
+    <button data-cmd="0704">Buscar estação</button>
+    <button data-cmd="0702">AMS (memorizar todas)</button>
+  </div>
+  <small>"AMS" procura e grava as estações nos botões M1–M6, apagando as que estavam salvas.</small>
+</div>
+
 <!-- LUZES -->
 <div class="card">
   <h2>Cor do painel</h2>
@@ -433,6 +488,24 @@ $('vol').oninput = e => $('volNum').textContent = e.target.value;
 $('velo').oninput = e => { $('veloTxt').textContent = (e.target.value/1000).toLocaleString('pt-BR') + ' s'; if (timer) iniciarCiclo(); };
 $('btCiclo').onclick = () => timer ? pararCiclo() : iniciarCiclo();
 $('btEnviar').onclick = () => enviar($('hexIn').value);
+$('btAcertarHora').onclick = () => { // 06 02 hora min seg ano-2000 mês dia
+  const d = new Date();
+  enviar(new Uint8Array([6, 2, d.getHours(), d.getMinutes(), d.getSeconds(), d.getFullYear() - 2000, d.getMonth() + 1, d.getDate()]));
+};
+$('btIrFaixa').onclick = () => {
+  const n = parseInt($('numFaixa').value, 10);
+  if (!(n > 0 && n < 65536)) { alert('Digite o número da faixa.'); return; }
+  enviar(new Uint8Array([3, 5, n >> 8, n & 255]));
+};
+// segurar para avançar/retroceder dentro da música: início, continua, para
+function segurar(bt, cod) {
+  let t = null;
+  const ini = e => { e.preventDefault(); enviar(new Uint8Array([3, cod, 0])); t = setInterval(() => enviar(new Uint8Array([3, cod, 1])), 300); };
+  const fim = () => { if (!t) return; clearInterval(t); t = null; enviar(new Uint8Array([3, cod, 2])); };
+  bt.addEventListener('pointerdown', ini); bt.addEventListener('pointerup', fim);
+  bt.addEventListener('pointerleave', fim); bt.addEventListener('pointercancel', fim);
+}
+segurar($('btRetroceder'), 6); segurar($('btAvancar'), 7);
 $('btSync').onclick = () => enviar('0103');
 $('btCopiar').onclick = async () => {
   const txt = $('log').textContent;
