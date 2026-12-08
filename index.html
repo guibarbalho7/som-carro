@@ -124,16 +124,8 @@
 
 <!-- EXTRAS (comandos encontrados no CarLive que ele não mostra na tela) -->
 <div class="card">
-  <h2>Modo de reprodução</h2>
-  <div class="grid g4">
-    <button data-cmd="040600">🔁 Repetir todas</button>
-    <button data-cmd="040602">🔂 Repetir uma</button>
-    <button data-cmd="040603">🔀 Aleatório</button>
-    <button data-cmd="040601">⏩ Introdução</button>
-  </div>
-  <div class="grid g4" style="margin-top:10px">
-    <button data-cmd="0303">⏪ −10 faixas</button>
-    <button data-cmd="0304">+10 faixas ⏩</button>
+  <h2>Música no pendrive</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
     <button id="btRetroceder">◀◀ Retroceder</button>
     <button id="btAvancar">Avançar ▶▶</button>
   </div>
@@ -148,9 +140,7 @@
   <div class="grid g3">
     <button data-cmd="0601">🕒 Visor: relógio</button>
     <button id="btAcertarHora">Acertar hora pelo celular</button>
-    <button data-cmd="0501">SEL (menu do rádio)</button>
     <button data-cmd="0404">Loudness</button>
-    <button data-cmd="0104">⏻ Toque longo</button>
   </div>
   <h2 style="margin-top:14px">Equalizador</h2>
   <div class="grid g3">
@@ -202,6 +192,19 @@
   <h2>Laboratório</h2>
   <small>Toque em um teste, olhe o rádio e anote o que mudou (ou "nada"). Depois me mande os números com o resultado. Nenhum destes testes deve estragar o rádio. No máximo, algum pode mudar um ajuste.</small>
   <div id="lab" style="margin-top:10px"></div>
+  <div class="card" style="background:var(--panel2)">
+    <h2>Varredura (para achar o DISP e as pastas)</h2>
+    <small>Escolha um grupo e vá tocando em "Próximo". Cada toque envia o código seguinte. Quando algo acontecer no rádio, anote o código que aparece aqui.</small>
+    <div class="row" style="margin-top:10px">
+      <select id="scanGrupo" style="flex:1;font:inherit;padding:12px;border-radius:12px;background:var(--panel);color:var(--txt);border:1px solid var(--line)"></select>
+    </div>
+    <div style="text-align:center;font-size:32px;font-weight:800;margin:12px 0;font-family:ui-monospace,Consolas,monospace" id="scanCod">—</div>
+    <div class="grid g3">
+      <button id="scanVoltar">◀ Anterior</button>
+      <button id="scanRepetir">↻ Repetir</button>
+      <button id="scanProx">Próximo ▶</button>
+    </div>
+  </div>
 </div>
 
 <!-- TESTES -->
@@ -515,41 +518,20 @@ function segurar(bt, cod) {
 segurar($('btRetroceder'), 6); segurar($('btAvancar'), 7);
 // ===== Laboratório =====
 const TESTES = [
-  ['Cor sem aviso no visor', [
-    ['0E0103', 'Referência: azul normal (deve mostrar BLUE)'],
-    ['0E0003', 'Azul, "tipo 0" (existe no código)'],
-    ['0E0603', 'Azul, "tipo 6" (outro modelo)'],
-    ['0E010300', 'Azul com um byte extra no fim'],
-    ['0E010301', 'Azul com byte extra 01'],
-    ['0E0700', 'Comando "RGB" de outro modelo'],
+  ['Teclas 1–6 do controle (deixe o rádio no PENDRIVE)', [
+    ['0202', 'Tecla 2 = INT (introdução)?'],
+    ['0203', 'Tecla 3 = RPT (repetir)?'],
+    ['0204', 'Tecla 4 = RDM (aleatório)?'],
+    ['0205', 'Tecla 5 = −10 faixas?'],
+    ['0206', 'Tecla 6 = +10 faixas?'],
+    ['020501', 'Tecla 5 segurada = pasta anterior?'],
+    ['020601', 'Tecla 6 segurada = próxima pasta?'],
   ]],
-  ['Velocidade do automático nativo', [
-    ['0E0108', 'Referência: automático normal'],
-    ['0E010801', 'Automático + 01 (mais rápido?)'],
-    ['0E010805', 'Automático + 05'],
-    ['0E01080A', 'Automático + 0A'],
-    ['0E010820', 'Automático + 20'],
-    ['0E0608', 'Automático, "tipo 6"'],
-  ]],
-  ['Pastas (DIR− / DIR+)', [
-    ['0308', 'Pasta seguinte? ("ch_add" no código)'],
-    ['0309', 'Pasta anterior? ("ch_sub" no código)'],
-    ['030301', '−10 com "segurar"'],
-    ['030401', '+10 com "segurar"'],
-  ]],
-  ['Botão DISP do controle', [
-    ['0603', 'Grupo do relógio, opção 3'],
-    ['0604', 'Grupo do relógio, opção 4'],
-    ['0502', 'Grupo do SEL, opção 2'],
-    ['0503', 'Grupo do SEL, opção 3'],
-    ['0F01', 'Grupo 0F (não usado pelo CarLive)'],
-    ['1001', 'Grupo 10 (não usado pelo CarLive)'],
-    ['1101', 'Grupo 11 (não usado pelo CarLive)'],
-    ['1201', 'Grupo 12 (não usado pelo CarLive)'],
-  ]],
-  ['Escolher música pelo número', [
-    ['0104', 'Toque longo no ⏻ (abre o seletor de faixa?)'],
-    ['03050005', 'Tocar a faixa 5 direto'],
+  ['Repetir / aleatório, outras formas', [
+    ['0406', 'Comando de repetição sem valor'],
+    ['0407', 'Grupo 04, opção 7'],
+    ['0408', 'Grupo 04, opção 8'],
+    ['040604', 'Repetição com valor 4'],
   ]],
 ];
 (function montarLab() {
@@ -568,6 +550,31 @@ const TESTES = [
     }
   }
 })();
+// Varredura: grupos considerados seguros (fora deles ficam liga/desliga, fonte, AMS, gravar estação e zerar EQ)
+const GRUPOS = [
+  {g:0x03, de:0x0A, ate:0x1F, nome:'03 – faixas/pastas'},
+  {g:0x06, de:0x03, ate:0x1F, nome:'06 – relógio/visor'},
+  {g:0x05, de:0x02, ate:0x1F, nome:'05 – SEL/menu'},
+  {g:0x09, de:0x02, ate:0x1F, nome:'09 – mudo e vizinhos'},
+  {g:0x04, de:0x07, ate:0x1F, nome:'04 – volume/repetição'},
+  {g:0x0C, de:0x01, ate:0x1F, nome:'0C – textos/visor'},
+  {g:0x0F, de:0x01, ate:0x1F, nome:'0F – grupo sem uso'},
+  {g:0x10, de:0x01, ate:0x1F, nome:'10 – grupo sem uso'},
+];
+let scanSub = null;
+GRUPOS.forEach((x, i) => $('scanGrupo').add(new Option(x.nome, i)));
+const grupoAtual = () => GRUPOS[+$('scanGrupo').value];
+const h2 = n => n.toString(16).padStart(2, '0').toUpperCase();
+function scanEnviar() {
+  const x = grupoAtual();
+  $('scanCod').textContent = h2(x.g) + ' ' + h2(scanSub);
+  log('VARREDURA ' + h2(x.g) + ' ' + h2(scanSub));
+  enviar(new Uint8Array([x.g, scanSub]));
+}
+$('scanGrupo').onchange = () => { scanSub = null; $('scanCod').textContent = '—'; };
+$('scanProx').onclick = () => { const x = grupoAtual(); scanSub = scanSub === null ? x.de : Math.min(x.ate, scanSub + 1); scanEnviar(); };
+$('scanVoltar').onclick = () => { const x = grupoAtual(); if (scanSub === null) return; scanSub = Math.max(x.de, scanSub - 1); scanEnviar(); };
+$('scanRepetir').onclick = () => { if (scanSub !== null) scanEnviar(); };
 $('btSync').onclick = () => enviar('0103');
 $('btCopiar').onclick = async () => {
   const txt = $('log').textContent;
