@@ -587,15 +587,18 @@ $('btCima').onclick = () => toqueLongo(6, 'Próxima pasta');
 $('btBaixo').onclick = () => toqueLongo(5, 'Pasta anterior');
 $('btOK').onclick = () => { enviar('0204'); aviso('Aleatório liga/desliga'); };
 
-// Presets BASS 1–3 (TR = agudo, BL = balanço, FD = fader; F = frente)
+// Presets BASS 1–3 (TR = agudo, BL = balanço, FD = fader). Grave só muda quando o preset define.
 const PRESETS = {
-  btBass1: { nome: 'BASS 1', agudo: 7, balanco: 0, fader: 4 },
-  btBass2: { nome: 'BASS 2', agudo: 7, balanco: 0, fader: 2 },
-  btBass3: { nome: 'BASS 3', agudo: 7, balanco: 0, fader: 1 },
+  btBass1: { nome: 'BASS 1', grave: 0, agudo: 7, balanco: 0, fader: -4 },
+  btBass2: { nome: 'BASS 2', agudo: 7, balanco: 0, fader: -2 },
+  btBass3: { nome: 'BASS 3', agudo: 7, balanco: 0, fader: -1 },
 };
 function aplicarAjuste(t, v) { v = Math.max(-ajMax[t], Math.min(ajMax[t], v)); mostrarAjuste(t, v + ajMax[t]); enviar(new Uint8Array([0x0A, t, v + ajMax[t]])); }
 for (const [id, p] of Object.entries(PRESETS)) {
-  $(id).onclick = () => { aplicarAjuste(2, p.agudo); aplicarAjuste(3, p.balanco); aplicarAjuste(4, p.fader); aviso(p.nome); };
+  $(id).onclick = () => {
+    if (p.grave != null) aplicarAjuste(1, p.grave);
+    aplicarAjuste(2, p.agudo); aplicarAjuste(3, p.balanco); aplicarAjuste(4, p.fader); aviso(p.nome);
+  };
 }
 // FAD + / −: atalho do fader
 const textoFader = v => v === 0 ? 'Fader 0' : v > 0 ? 'Fader F' + v : 'Fader R' + (-v);
