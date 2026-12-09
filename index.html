@@ -192,22 +192,8 @@
     </div>
   </div>
 
-  <h2>Mais funções</h2>
-  <div class="grade g2">
-    <button data-cmd="0203">🔁 Repetir</button>
-    <button data-cmd="0202">⏩ Introdução</button>
-    <button id="btRetroceder">◀◀ Segurar</button>
-    <button id="btAvancar">Segurar ▶▶</button>
-  </div>
-  <div class="grade g2" style="margin-top:10px">
-    <button data-cmd="0601">🕒 Mostrar relógio</button>
-    <button id="btAcertarHora">Acertar hora</button>
-  </div>
-  <div class="cartao">
-    <div class="linha"><b style="flex:1">Volume</b><b id="volNum">—</b></div>
-    <input type="range" id="vol" min="0" max="40" value="10">
-    <small>Os botões VOL partem deste valor. Se o rádio estiver em outro volume, ajuste aqui uma vez.</small>
-  </div>
+  <!-- volume guardado pelo app (o rádio não informa o volume atual) -->
+  <input type="range" id="vol" min="0" max="40" value="10" hidden><span id="volNum" hidden></span>
 </section>
 
 <!-- ================= 2. SOM ================= -->
@@ -643,20 +629,6 @@ repetirSegurando($('volMenos'), () => mudarVol(-1));
 $('vol').oninput = e => $('volNum').textContent = e.target.value;
 $('vol').onchange = e => { definirVolTela(+e.target.value); enviar(new Uint8Array([4, 3, +e.target.value])); };
 definirVolTela(ler('somcarro.vol', 10));
-
-$('btAcertarHora').onclick = () => { // 06 02 hora min seg ano-2000 mês dia
-  const d = new Date();
-  enviar(new Uint8Array([6, 2, d.getHours(), d.getMinutes(), d.getSeconds(), d.getFullYear() - 2000, d.getMonth() + 1, d.getDate()]));
-  aviso('Hora acertada');
-};
-function segurar(bt, cod) { // avançar/retroceder dentro da música: início, continua, para
-  let t = null;
-  const ini = e => { e.preventDefault(); enviar(new Uint8Array([3, cod, 0])); t = setInterval(() => enviar(new Uint8Array([3, cod, 1])), 300); };
-  const fim = () => { if (!t) return; clearInterval(t); t = null; enviar(new Uint8Array([3, cod, 2])); };
-  bt.addEventListener('pointerdown', ini);
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bt.addEventListener(ev, fim));
-}
-segurar($('btRetroceder'), 6); segurar($('btAvancar'), 7);
 
 // ===== Página 2: som =====
 const AJUSTES = [ // 0A <tipo> <valor>, valor 0–14 com 7 = centro
