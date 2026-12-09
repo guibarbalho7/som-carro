@@ -261,12 +261,18 @@
   <div class="lab" id="lab"></div>
   <h2>Varredura</h2>
   <div class="cartao">
-    <small>Escolha um grupo e vá tocando em "Próximo". Quando algo acontecer no rádio, anote o código.</small>
+    <small>A varredura manda, um por um, códigos que ninguém documentou, para ver se algum faz o rádio reagir. Na maioria das vezes <b>nada acontece</b>, e isso é normal. Use o <b>automático</b>, olhe o rádio, e toque em <b>"Aconteceu algo!"</b> se ele reagir: o código fica marcado no registro.</small>
     <select id="scanGrupo" style="margin-top:10px"></select>
     <div id="scanCod">—</div>
-    <div class="grade g3">
+    <div style="text-align:center;margin:-6px 0 10px"><small id="scanProg"></small></div>
+    <div class="grade g2">
+      <button id="scanAuto">▶ Automático (1 a cada 3 s)</button>
+      <button id="scanAchei" style="background:#3a5a3a">✋ Aconteceu algo!</button>
+    </div>
+    <div class="grade g3" style="margin-top:10px">
       <button id="scanVoltar">◀ Anterior</button><button id="scanRepetir">↻ Repetir</button><button id="scanProx">Próximo ▶</button>
     </div>
+    <div id="scanAchados" style="margin-top:10px"></div>
   </div>
   <h2>Enviar código</h2>
   <div class="linha">
@@ -756,9 +762,9 @@ montarCores(); mostrarVelo();
 
 // ===== Página 4: laboratório =====
 const TESTES = [
-  ['Trocar de pasta (deixe no PENDRIVE, com mais de uma pasta)', [
-    ['030201', 'Toque longo no PRÓXIMO (está na seta ▲)'],
-    ['030101', 'Toque longo no ANTERIOR (está na seta ▼)'],
+  ['A · Trocar de pasta (deixe no PENDRIVE, com mais de uma pasta)', [
+    ['030201', 'Toque longo no PRÓXIMO (já está na seta ▲)'],
+    ['030101', 'Toque longo no ANTERIOR (já está na seta ▼)'],
     ['030800', 'Canal + com 00'],
     ['030900', 'Canal − com 00'],
     ['030801', 'Canal + com 01'],
@@ -767,11 +773,17 @@ const TESTES = [
     ['0208', 'Tecla 8 do controle?'],
     ['0209', 'Tecla 9 do controle?'],
   ]],
-  ['Lista de músicas do pendrive (precisa do nome da música funcionando)', [
-    ['0C02', 'Pedir lista de músicas?'],
-    ['0C0200', 'Pedir lista, forma 2'],
-    ['0C0201', 'Pedir lista, forma 3'],
-    ['0C01', 'Pedir nome da música atual?'],
+  ['B · Som escondido (ouça a música e olhe o visor)', [
+    ['0A0C01', 'Reforço de grave (X-Bass?) nível 1'],
+    ['0A0C03', 'Reforço de grave nível 3'],
+    ['0A0C00', 'Reforço de grave desligado'],
+    ['0A0A01', '"TBE" ligado (turbo bass?)'],
+    ['0A0A00', '"TBE" desligado'],
+    ['0B06', 'Equalizador "personalizado/usuário"'],
+    ['0B07', 'Equalizador especial 7'],
+    ['0A05000E', 'EQ de 10 bandas: banda 1 no máximo'],
+    ['0A050007', 'EQ de 10 bandas: banda 1 no meio'],
+    ['0A06', 'Zerar equalizador (volta grave/agudo para 0)'],
   ]],
 ];
 (function montarLab() {
@@ -791,27 +803,48 @@ const TESTES = [
 const GRUPOS = [
   {g:0x06, de:0x03, ate:0x1F, nome:'06 – relógio/visor'},
   {g:0x0C, de:0x01, ate:0x1F, nome:'0C – textos/visor'},
-  {g:0x03, de:0x0A, ate:0x1F, nome:'03 – faixas/pastas'},
+  {g:0x03, de:0x0A, ate:0x1F, nome:'03 – faixas/pastas (já testado: nada)'},
   {g:0x05, de:0x02, ate:0x1F, nome:'05 – SEL/menu'},
   {g:0x09, de:0x02, ate:0x1F, nome:'09 – mudo e vizinhos'},
   {g:0x04, de:0x07, ate:0x1F, nome:'04 – volume/repetição'},
   {g:0x0F, de:0x01, ate:0x1F, nome:'0F – grupo sem uso'},
   {g:0x10, de:0x01, ate:0x1F, nome:'10 – grupo sem uso'},
 ];
-let scanSub = null;
+let scanSub = null, scanTimer = null;
 GRUPOS.forEach((x, i) => $('scanGrupo').add(new Option(x.nome, i)));
 const grupoAtual = () => GRUPOS[+$('scanGrupo').value];
 const h2 = n => n.toString(16).padStart(2, '0').toUpperCase();
 function scanEnviar() {
   const x = grupoAtual();
   $('scanCod').textContent = h2(x.g) + ' ' + h2(scanSub);
+  $('scanProg').textContent = `${scanSub - x.de + 1} de ${x.ate - x.de + 1}`;
   log('VARREDURA ' + h2(x.g) + ' ' + h2(scanSub));
   enviar(new Uint8Array([x.g, scanSub]));
 }
-$('scanGrupo').onchange = () => { scanSub = null; $('scanCod').textContent = '—'; };
-$('scanProx').onclick = () => { const x = grupoAtual(); scanSub = scanSub === null ? x.de : Math.min(x.ate, scanSub + 1); scanEnviar(); };
-$('scanVoltar').onclick = () => { const x = grupoAtual(); if (scanSub === null) return; scanSub = Math.max(x.de, scanSub - 1); scanEnviar(); };
+function scanProximo() {
+  const x = grupoAtual();
+  if (scanSub !== null && scanSub >= x.ate) { scanParar(); aviso('Grupo terminado'); return; }
+  scanSub = scanSub === null ? x.de : scanSub + 1; scanEnviar();
+}
+function scanParar() { clearInterval(scanTimer); scanTimer = null; $('scanAuto').textContent = '▶ Automático (1 a cada 3 s)'; }
+$('scanGrupo').onchange = () => { scanParar(); scanSub = null; $('scanCod').textContent = '—'; $('scanProg').textContent = ''; };
+$('scanProx').onclick = () => { scanParar(); scanProximo(); };
+$('scanVoltar').onclick = () => { scanParar(); const x = grupoAtual(); if (scanSub === null) return; scanSub = Math.max(x.de, scanSub - 1); scanEnviar(); };
 $('scanRepetir').onclick = () => { if (scanSub !== null) scanEnviar(); };
+$('scanAuto').onclick = () => {
+  if (scanTimer) { scanParar(); return; }
+  scanProximo(); scanTimer = setInterval(scanProximo, 3000);
+  $('scanAuto').textContent = '■ Parar automático';
+};
+$('scanAchei').onclick = () => {
+  if (scanSub === null) return;
+  // marca o código atual e o anterior (a reação pode ter vindo um pouco atrasada)
+  const x = grupoAtual(), cods = [scanSub - 1, scanSub].filter(n => n >= x.de).map(n => h2(x.g) + ' ' + h2(n));
+  log('★ ACONTECEU ALGO perto de: ' + cods.join(' ou '));
+  const d = document.createElement('div'); d.className = 'chip'; d.style.margin = '0 6px 6px 0';
+  d.textContent = '★ ' + cods.join(' / '); $('scanAchados').append(d);
+  scanParar(); aviso('Anotado: ' + cods.join(' / '));
+};
 $('btEnviar').onclick = () => enviar($('hexIn').value);
 $('btSync').onclick = () => enviar('0103');
 $('btTodos').onclick = () => conectar(true);
