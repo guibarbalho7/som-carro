@@ -275,8 +275,8 @@ async function conectar(todos) {
     status(todos ? 'Mostrando todos os aparelhos…' : 'Procurando o rádio…');
     // filtro pelo nome que o rádio anuncia ("RS-2751BR PLUS-APP"); funciona no Edge, Chrome e Bluefy
     dispositivo = await navigator.bluetooth.requestDevice(todos
-      ? { acceptAllDevices: true, optionalServices: [SERVICE] }
-      : { filters: [{ namePrefix: 'RS-2751' }, { services: [SERVICE] }], optionalServices: [SERVICE] });
+      ? { acceptAllDevices: true, optionalServices: EXTRAS }
+      : { filters: [{ namePrefix: 'RS-2751' }, { services: [SERVICE] }], optionalServices: EXTRAS });
     log('Escolhido: ' + (dispositivo.name || '(sem nome)') + ' — id ' + dispositivo.id);
     dispositivo.addEventListener('gattserverdisconnected', aoDesconectar);
     await abrirGatt();
@@ -299,6 +299,7 @@ async function abrirGatt() {
     try {
       const todos = await gatt.getPrimaryServices();
       log('Serviços: ' + todos.map(s => String(s.uuid).toUpperCase()).join(', '));
+      await escutarTudo(todos);
     } catch (e) { log('(não deu para listar todos: ' + textoErro(e) + ')'); }
     passo = '3. serviço FFF0';
     const serv = await gatt.getPrimaryService(SERVICE);
@@ -348,6 +349,34 @@ function verificarRecebimento() {
     catch (e) { log('Leitura direta falhou: ' + textoErro(e)); }
   }, 4000);
 }
+
+// Serviços que costumam existir em chips Bluetooth baratos. O navegador só deixa
+// a página ver os serviços pedidos aqui.
+const u16 = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
+const EXTRAS = [SERVICE, ...[0x180a, 0x180f, 0xffe0, 0xffe5, 0xfee7, 0xff00, 0xff10, 0xae00, 0xae30, 0xfe95, 0xfd00, 0xfff5].map(u16),
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+// Lista todos os canais (características) de todos os serviços e escuta os que avisam
+async function escutarTudo(servicos) {
+  for (const sv of servicos) {
+    let cs = [];
+    try { cs = await sv.getCharacteristics(); } catch (e) { log(`  ${curto(sv.uuid)}: sem canais (${textoErro(e)})`); continue; }
+    for (const c of cs) {
+      const p = c.properties;
+      const tipos = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', ');
+      log(`  ${curto(sv.uuid)} → canal ${curto(c.uuid)}: ${tipos}`);
+      if (curto(c.uuid) === 'FFF1') continue; // tratado à parte
+      if (p.notify || p.indicate) {
+        c.addEventListener('characteristicvaluechanged', ev => {
+          const val = ev.target.value, v = new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
+          log(`← [${curto(c.uuid)}] ` + hex(v)); recebidos++; tratar(v);
+        });
+        try { await c.startNotifications(); log(`  escutando ${curto(c.uuid)} ✔`); }
+        catch (e) { log(`  não deu para escutar ${curto(c.uuid)}: ${textoErro(e)}`); }
+      }
+    }
+  }
+}
+function curto(u) { u = String(u).toUpperCase(); return /^0000[0-9A-F]{4}-0000-1000-8000-00805F9B34FB$/.test(u) ? u.slice(4, 8) : u; }
 
 // Liga o recebimento de dados do rádio. O CarLive escreve "ligar" em todos os
 // descritores da FFF1; o Windows é mais exigente, então tentamos vários caminhos.
