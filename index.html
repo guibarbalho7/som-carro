@@ -164,7 +164,7 @@
         </div>
         <div class="lado-dpad">
           <button class="redondo" id="btBass2" style="font-size:11px">BASS 2</button>
-          <button class="redondo" data-sem="EXIT">EXIT</button>
+          <button class="redondo" id="btPlay" title="Play / Pausa"><svg viewBox="0 0 24 24"><path d="M4 5l9 7-9 7z" style="fill:currentColor"/><path d="M16 5v14M20 5v14"/></svg></button>
         </div>
       </div>
 
@@ -194,7 +194,6 @@
 
   <h2>Mais funções</h2>
   <div class="grade g2">
-    <button id="btPlay">⏯ Play/Pausa</button>
     <button data-cmd="0203">🔁 Repetir</button>
     <button data-cmd="0202">⏩ Introdução</button>
     <button id="btRetroceder">◀◀ Segurar</button>
@@ -333,7 +332,7 @@ const CORES = [ // índice usado no comando 0E <tipo> <índice>
   {i:7, nome:'Branco', css:'#ffffff'},
 ];
 
-let dispositivo, carac, tocando = false, tipoLuz = 1, volMax = 40, modoAtual = null;
+let dispositivo, carac, tocando = true, tipoLuz = 1, volMax = 40, modoAtual = null;
 let bufNome = '', bufTitulo = '', ultimaMusica = '';
 let fila = Promise.resolve();
 
@@ -625,7 +624,7 @@ $('tecTocar').onclick = () => {
 $('btMute').onclick = () => { enviar('0901'); aviso('Mudo'); };
 document.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => aviso(b.dataset.sem + ': sem função ainda'));
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => { enviar(b.dataset.cmd); aviso(b.textContent.trim()); });
-$('btPlay').onclick = () => enviar(tocando ? '010202' : '010201');
+$('btPlay').onclick = () => { tocando = !tocando; enviar(tocando ? '010201' : '010202'); aviso(tocando ? '▶ Play' : '❚❚ Pausa'); };
 
 // Volume: o rádio só aceita "definir volume" (04 03 VV), então o app guarda o último valor
 function definirVolTela(v) { $('vol').value = v; $('volNum').textContent = v; guardar('somcarro.vol', v); }
