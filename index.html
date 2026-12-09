@@ -253,14 +253,28 @@
 
 <!-- ================= 4. LABORATÓRIO ================= -->
 <section class="pagina" id="pg-lab">
-  <p style="margin:0 0 10px"><span class="chip">Versão 09/12 12:05</span></p>
+  <p style="margin:0 0 10px"><span class="chip">Versão 09/12 14:15</span></p>
   <div class="grade g2">
     <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
   </div>
-  <h2>Testes</h2>
-  <p><small>Foco agora: achar a troca de pasta. Deixe o rádio no <b>pendrive</b>, com pelo menos duas pastas, e olhe o visor a cada teste.</small></p>
-  <div class="lab" id="lab"></div>
+  <h2>Caçador de pasta</h2>
+  <div class="cartao">
+    <small><b>Antes:</b> rádio no <b>pendrive</b>, tocando, com pelo menos 2 pastas. Fique olhando o visor. O app vai mandando um candidato a cada 3 segundos. <b>Quando a pasta mudar</b> (o número/nome da pasta no visor, ou a música pular para outra pasta), toque no botão verde.</small>
+    <div id="cacaCod" style="text-align:center;font-size:30px;font-weight:800;font-family:ui-monospace,Menlo,monospace;margin:14px 0 2px">—</div>
+    <div style="text-align:center"><small id="cacaDesc">&nbsp;</small></div>
+    <div style="height:6px;background:var(--botao);border-radius:6px;margin:12px 0;overflow:hidden"><div id="cacaBarra" style="height:100%;width:0;background:var(--azul);transition:width .3s"></div></div>
+    <div class="grade g2">
+      <button id="cacaIniciar">▶ Começar</button>
+      <button id="cacaAchei" style="background:#2f6b45;font-weight:700">✋ Mudou de pasta!</button>
+    </div>
+    <div class="grade g3" style="margin-top:10px">
+      <button id="cacaVoltar">◀ Voltar 1</button><button id="cacaRepetir">↻ Repetir</button><button id="cacaPular">Pular ▶</button>
+    </div>
+    <div id="cacaAchados" style="margin-top:12px"></div>
+  </div>
+  <div id="lab" hidden></div>
+
   <h2>Varredura</h2>
   <div class="cartao">
     <small>A varredura manda, um por um, códigos que ninguém documentou, para ver se algum faz o rádio reagir. Na maioria das vezes <b>nada acontece</b>, e isso é normal. Use o <b>automático</b>, olhe o rádio, e toque em <b>"Aconteceu algo!"</b> se ele reagir: o código fica marcado no registro.</small>
@@ -763,28 +777,35 @@ $('btAleatorio').classList.toggle('on', aleatorio);
 montarCores(); mostrarVelo();
 
 // ===== Página 4: laboratório =====
-const TESTES = [
-  ['Pastas: códigos vizinhos das teclas do controle (DIR− / DIR+)', [
-    ['0207', 'Tecla 7 (sem 00)'],
-    ['020701', 'Tecla 7 com 01'],
-    ['020A', 'Tecla 10'],
-    ['020B', 'Tecla 11'],
-    ['020C', 'Tecla 12'],
-    ['020D', 'Tecla 13'],
-  ]],
-  ['Pastas: −10/+10 "do próprio rádio" com valores', [
-    ['030300', '−10 com 00'],
-    ['030400', '+10 com 00'],
-    ['030302', '−10 com 02 (segurar?)'],
-    ['030402', '+10 com 02 (segurar?)'],
-  ]],
-];
-// Testes especiais: imitam segurar a tecla de verdade (aperta, repete "segurando", solta)
-const ESPECIAIS = [
-  ['S1', 'Segurar tecla 6 por 2,5 s (pode pular várias vezes 10 faixas)', () => segurarTecla(6, 2500)],
-  ['S2', 'Segurar tecla 5 por 2,5 s', () => segurarTecla(5, 2500)],
-  ['S3', 'Segurar +10 do rádio (03 04) por 2,5 s', () => segurarCmd([3, 4], 2500)],
-];
+
+// ===== Caçador de pasta =====
+const h2 = n => n.toString(16).padStart(2, '0').toUpperCase();
+// Candidatos ainda não testados para DIR−/DIR+ (teclas do controle e botões 5/6 segurados no aparelho)
+const CACA = [];
+for (let k = 0x07; k <= 0x1F; k++) CACA.push({ c: [2, k], d: `Tecla ${k} do controle` });
+for (const t of [5, 6]) for (const v of [0x02, 0x03, 0x04, 0x10, 0x80, 0xFF])
+  CACA.push({ c: [2, t, v], d: `Tecla ${t} com valor ${h2(v)} (${t === 5 ? '−10' : '+10'} segurado?)` });
+for (const [c, nome] of [[3, '−10 do rádio'], [4, '+10 do rádio']]) for (const v of [0x00, 0x02, 0x03])
+  CACA.push({ c: [3, c, v], d: `${nome} com valor ${h2(v)}` });
+for (let k = 0x0A; k <= 0x0F; k++) CACA.push({ c: [3, k, 0], d: `Grupo de faixas, opção ${h2(k)}` });
+CACA.push({ c: 'S6', d: 'Segurar tecla 6 por 2,5 s (pode pular 10 faixas várias vezes)', f: () => segurarTecla(6, 2500) });
+CACA.push({ c: 'S5', d: 'Segurar tecla 5 por 2,5 s', f: () => segurarTecla(5, 2500) });
+CACA.push({ c: 'S+', d: 'Segurar +10 do rádio por 2,5 s', f: () => segurarCmd([3, 4], 2500) });
+let cacaI = -1, cacaT = null;
+const cacaTxt = x => typeof x.c === 'string' ? x.c : x.c.map(h2).join(' ');
+function cacaEnviar() {
+  const x = CACA[cacaI];
+  $('cacaCod').textContent = cacaTxt(x); $('cacaDesc').textContent = `${cacaI + 1} de ${CACA.length} · ${x.d}`;
+  $('cacaBarra').style.width = ((cacaI + 1) / CACA.length * 100) + '%';
+  log(`CAÇA ${cacaI + 1}: ${cacaTxt(x)} — ${x.d}`);
+  x.f ? x.f() : enviar(new Uint8Array(x.c));
+}
+function cacaProximo() {
+  if (cacaI >= CACA.length - 1) { cacaParar(); aviso('Terminou a lista'); $('cacaDesc').textContent = 'Terminou. Se nada mudou, me avise.'; return; }
+  cacaI++; cacaEnviar();
+  if (cacaT && CACA[cacaI].f) { clearInterval(cacaT); cacaT = setTimeout(() => { cacaT = setInterval(cacaProximo, 3000); cacaProximo(); }, 5000); }
+}
+function cacaParar() { clearInterval(cacaT); clearTimeout(cacaT); cacaT = null; $('cacaIniciar').textContent = cacaI >= 0 ? '▶ Continuar' : '▶ Começar'; }
 function segurarTecla(t, ms) {
   enviar(new Uint8Array([2, t, 0]));
   const r = setInterval(() => enviar(new Uint8Array([2, t, 1])), 250);
@@ -795,27 +816,25 @@ function segurarCmd(c, ms) {
   const r = setInterval(() => enviar(new Uint8Array([...c, 1])), 250);
   setTimeout(() => { clearInterval(r); enviar(new Uint8Array([...c, 2])); }, ms);
 }
-(function montarLab() {
-  let n = 0;
-  for (const [titulo, itens] of TESTES) {
-    const h = document.createElement('p'); h.innerHTML = `<b>${titulo}</b>`; $('lab').append(h);
-    const g = document.createElement('div'); g.className = 'grade g2'; $('lab').append(g);
-    for (const [cmd, desc] of itens) {
-      const num = ++n, bt = document.createElement('button');
-      bt.innerHTML = `<b>#${num}</b> ${desc}<br><small>${cmd.match(/../g).join(' ')}</small>`;
-      bt.onclick = () => { log(`TESTE #${num}: ${desc}`); enviar(cmd); bt.classList.add('on'); };
-      g.append(bt);
-    }
-  }
-  const h = document.createElement('p'); h.innerHTML = '<b>Pastas: segurar a tecla de verdade</b>'; $('lab').append(h);
-  const g = document.createElement('div'); g.className = 'grade g2'; $('lab').append(g);
-  for (const [id, desc, fn] of ESPECIAIS) {
-    const bt = document.createElement('button');
-    bt.innerHTML = `<b>#${id}</b> ${desc}`;
-    bt.onclick = () => { log(`TESTE #${id}: ${desc}`); fn(); bt.classList.add('on'); };
-    g.append(bt);
-  }
-})();
+$('cacaIniciar').onclick = () => {
+  if (cacaT) { cacaParar(); return; }
+  if (cacaI >= CACA.length - 1) cacaI = -1;
+  cacaProximo(); cacaT = setInterval(cacaProximo, 3000);
+  $('cacaIniciar').textContent = '■ Pausar';
+};
+$('cacaPular').onclick = () => { cacaParar(); cacaProximo(); };
+$('cacaVoltar').onclick = () => { cacaParar(); if (cacaI > 0) { cacaI--; cacaEnviar(); } };
+$('cacaRepetir').onclick = () => { cacaParar(); if (cacaI >= 0) cacaEnviar(); };
+$('cacaAchei').onclick = () => {
+  if (cacaI < 0) return;
+  cacaParar();
+  const cands = [cacaI - 1, cacaI].filter(i => i >= 0).map(i => cacaTxt(CACA[i]));
+  log('★ MUDOU DE PASTA perto de: ' + cands.join(' ou '));
+  const d = document.createElement('div'); d.className = 'chip'; d.style.cssText = 'margin:0 6px 6px 0;color:#fff;background:#2f6b45';
+  d.textContent = '★ ' + cands.join(' ou '); $('cacaAchados').append(d);
+  aviso('Anotado! Use ↻ Repetir para confirmar');
+};
+
 // Varredura: grupos considerados seguros (ficam de fora liga/desliga, fonte, AMS, gravar estação e zerar EQ)
 const GRUPOS = [
   {g:0x02, de:0x07, ate:0x1F, nome:'02 – teclas do controle (deixe no PENDRIVE)'},
@@ -831,7 +850,6 @@ const GRUPOS = [
 let scanSub = null, scanTimer = null;
 GRUPOS.forEach((x, i) => $('scanGrupo').add(new Option(x.nome, i)));
 const grupoAtual = () => GRUPOS[+$('scanGrupo').value];
-const h2 = n => n.toString(16).padStart(2, '0').toUpperCase();
 function scanEnviar() {
   const x = grupoAtual();
   $('scanCod').textContent = h2(x.g) + ' ' + h2(scanSub);
@@ -877,7 +895,7 @@ $('btCopiar').onclick = async () => {
 // ===== Início =====
 $('btConectar').onclick = () => (dispositivo && dispositivo.gatt.connected) ? dispositivo.gatt.disconnect() : conectar(false);
 if (!navigator.bluetooth) $('semBT').hidden = false;
-log('Versão 09/12 12:05. Toque em Conectar com o rádio ligado e o CarLive fechado.');
+log('Versão 09/12 14:15. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
