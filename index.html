@@ -2,236 +2,336 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0d10">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#25273a">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Controle Som do Carro</title>
 <style>
   :root {
-    --bg: #0b0d10; --panel: #15191f; --panel2: #1d232b; --line: #2a313b;
-    --txt: #eef2f6; --dim: #8b96a3; --acc: #3ea6ff; --ok: #39d98a; --bad: #ff5d5d;
+    --bg: #25273a; --painel: #2e3046; --botao: #3a3c55; --botao2: #44476a; --linha: #4a4d6c;
+    --txt: #e9ebf5; --dim: #9aa0bd; --azul: #3d8bff; --ok: #39d98a; --erro: #ff5d5d;
+    --rosa: #ff3d8b; --roxo: #8b4dff; --laranja: #ff6a3d;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--txt);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  body { padding: max(12px, env(safe-area-inset-top)) 14px 40px; max-width: 900px; margin: 0 auto; }
-  button { font: inherit; color: var(--txt); background: var(--panel2); border: 1px solid var(--line);
-    border-radius: 14px; padding: 14px 10px; cursor: pointer; min-height: 52px; }
-  button:active { transform: scale(.97); }
-  button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
-  button:disabled { opacity: .4; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .grid { display: grid; gap: 10px; }
-  .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-top: 12px; }
-  .card h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-  header { display: flex; align-items: center; gap: 10px; }
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
-  .dot.ok { background: var(--ok); }
-  #status { color: var(--dim); font-size: 14px; }
-
-  /* visor */
-  #visor { text-align: center; padding: 22px 14px; }
-  #fonte { color: var(--acc); font-weight: 700; letter-spacing: .12em; font-size: 15px; }
-  #musica { font-size: clamp(30px, 7vw, 64px); font-weight: 800; line-height: 1.1; margin: 12px 0 6px;
-    word-break: break-word; min-height: 1.1em; }
-  #faixa { color: var(--dim); font-size: 18px; }
-  .barra { height: 8px; background: var(--panel2); border-radius: 8px; overflow: hidden; margin: 16px 0 6px; }
-  .barra > div { height: 100%; width: 0; background: var(--acc); transition: width .4s; }
-  .tempos { display: flex; justify-content: space-between; color: var(--dim); font-variant-numeric: tabular-nums; }
-  #volNum { font-size: 22px; font-weight: 700; min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
-  input[type=range] { flex: 1; accent-color: var(--acc); height: 32px; }
-
-  /* tela cheia do visor */
-  body.cheio > *:not(#visorCard) { display: none !important; }
-  body.cheio #visorCard { position: fixed; inset: 0; margin: 0; border: 0; border-radius: 0;
-    display: flex; flex-direction: column; justify-content: center; }
-  body.cheio #musica { font-size: clamp(44px, 11vw, 140px); }
-  body.cheio #faixa, body.cheio .tempos { font-size: 26px; }
-  #sairCheio { display: none; position: fixed; top: 12px; right: 12px; min-height: 40px; padding: 8px 14px; }
-  body.cheio #sairCheio { display: block; }
-
-  .cor { min-height: 58px; border-width: 2px; font-weight: 700; color: #000; }
-  .cor.on { outline: 3px solid #fff; outline-offset: 2px; }
-  .sel { display: flex; gap: 8px; flex-wrap: wrap; }
-  .sel label { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px;
-    background: var(--panel2); border: 1px solid var(--line); font-size: 14px; }
-  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: #000; color: #9fe2b7;
-    border-radius: 10px; padding: 10px; height: 200px; overflow: auto; white-space: pre-wrap; }
-  input[type=text] { flex: 1; font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
-    background: var(--panel2); color: var(--txt); font-family: ui-monospace, Consolas, monospace; }
-  .aviso { color: #ffcf5c; font-size: 14px; line-height: 1.4; }
+  body { padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 96px);
+    max-width: 460px; margin: 0 auto; -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: var(--txt); background: var(--botao); border: 0; cursor: pointer;
+    border-radius: 16px; box-shadow: 0 3px 8px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
+    transition: transform .08s, background .15s; }
+  button:active { transform: scale(.94); background: var(--botao2); }
+  button.on { box-shadow: 0 0 0 2px var(--azul), 0 3px 8px rgba(0,0,0,.28); }
   small { color: var(--dim); }
+  input[type=range] { width: 100%; accent-color: var(--azul); height: 30px; }
+  input[type=text], select { font: inherit; color: var(--txt); background: var(--botao); border: 1px solid var(--linha);
+    border-radius: 14px; padding: 12px; width: 100%; -webkit-user-select: text; user-select: text; }
+
+  /* topo */
+  .topo { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .estado { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); min-width: 0; }
+  .estado span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--erro); flex: none; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  #btConectar { padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+  #btConectar.ligado { background: transparent; box-shadow: inset 0 0 0 1px var(--linha); color: var(--dim); }
+  .aviso { background: #4a3a1c; color: #ffd27a; padding: 10px 12px; border-radius: 12px; font-size: 14px; margin-bottom: 12px; }
+
+  /* páginas */
+  .pagina { display: none; animation: entra .2s ease; }
+  .pagina.ativa { display: block; }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin: 22px 0 10px; }
+  .cartao { background: var(--painel); border-radius: 22px; padding: 16px; margin-top: 12px; }
+  .grade { display: grid; gap: 10px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); }
+  .grade button { padding: 14px 8px; min-height: 52px; font-size: 15px; }
+  .linha { display: flex; gap: 10px; align-items: center; }
+
+  /* controle remoto */
+  .remoto { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; row-gap: 22px; }
+  .quad { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; }
+  .redondo { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--dim); }
+  .quad svg, .redondo svg, .seta svg, .meio svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #btPower { color: #fff; }
+  #btModo { flex-direction: column; gap: 2px; font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--azul); }
+  #btModo { display: flex; align-items: center; justify-content: center; }
+
+  .dpad-area { grid-column: 1 / -1; display: grid; grid-template-columns: 60px 1fr 60px; align-items: stretch; margin-top: -12px; }
+  .dpad-wrap { grid-column: 2; justify-self: center; width: min(100%, 228px); aspect-ratio: 1; position: relative; }
+  .dpad { position: absolute; inset: 0; border-radius: 38%;
+    background: conic-gradient(from 210deg, var(--azul), var(--roxo), var(--rosa), var(--laranja), var(--rosa), var(--roxo), var(--azul));
+    filter: drop-shadow(0 0 10px rgba(139,77,255,.45)); }
+  .dpad::after { content: ""; position: absolute; inset: 2.5px; border-radius: 38%; background: var(--painel); }
+  .dpad-wrap.cor .dpad { background: var(--corAtual, #fff); filter: drop-shadow(0 0 14px var(--corAtual, #fff)); }
+  .seta { position: absolute; width: 24%; height: 24%; display: grid; place-items: center; z-index: 1; border-radius: 16px; }
+  .seta.cima { top: 7%; left: 38%; } .seta.baixo { bottom: 7%; left: 38%; }
+  .seta.esq { left: 7%; top: 38%; } .seta.dir { right: 7%; top: 38%; }
+  .meio { position: absolute; left: 34%; top: 34%; width: 32%; height: 32%; border-radius: 50%; z-index: 1;
+    background: radial-gradient(circle at 30% 30%, #ff8a4d, var(--rosa) 55%, var(--roxo)); font-size: 19px; font-weight: 800; color: #fff;
+    box-shadow: 0 6px 18px rgba(255,61,139,.45), inset 0 2px 0 rgba(255,255,255,.25); display: grid; place-items: center; }
+  .lado-dpad { display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+  .lado-dpad .redondo { width: 56px; height: 56px; font-size: 12px; }
+  .lado-dpad:first-child { grid-column: 1; } .lado-dpad:last-child { grid-column: 3; }
+
+  .baixo3 { grid-column: 1 / -1; display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; margin-top: 6px; }
+  .pilula { width: 60px; height: 176px; border-radius: 30px; display: flex; flex-direction: column; justify-content: space-between;
+    align-items: center; background: var(--botao); box-shadow: 0 3px 8px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06); overflow: hidden; }
+  .pilula button { width: 100%; height: 58px; background: transparent; box-shadow: none; border-radius: 0; font-size: 26px; font-weight: 300; }
+  .pilula button:active { background: var(--botao2); }
+  .pilula b { font-size: 15px; font-weight: 600; letter-spacing: .04em; }
+  .centro3 { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .centro3 .redondo { width: 56px; height: 56px; }
+
+  /* barra de navegação */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: #1f2132; border-top: 1px solid #34374f;
+    padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px); display: flex; justify-content: center; z-index: 10; }
+  nav .itens { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 460px; }
+  nav button { background: transparent; box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 11px; color: var(--dim); padding: 6px 0; border-radius: 12px; }
+  nav button svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  nav button.ativa { color: var(--azul); }
+  nav button:active { background: #2a2d44; transform: none; }
+
+  /* aviso rápido */
+  #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 56px); transform: translateX(-50%) translateY(-10px);
+    background: rgba(15,16,28,.92); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: .18s; z-index: 20; white-space: nowrap; }
+  #toast.mostra { opacity: 1; transform: translateX(-50%); }
+
+  /* som */
+  .ajuste { display: grid; grid-template-columns: 70px 1fr 38px; gap: 8px; align-items: center; margin: 4px 0; }
+  .ajuste b { font-size: 15px; } .ajuste .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .ajuste .lados { grid-column: 2; display: flex; justify-content: space-between; margin-top: -8px; font-size: 11px; color: var(--dim); }
+
+  /* cores */
+  .amostras { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .amostra { aspect-ratio: 1; border-radius: 50%; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .amostra.on { box-shadow: 0 0 0 3px var(--painel), 0 0 0 5px #fff; }
+  .amostra.fora { opacity: .25; }
+  .velo { text-align: center; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--botao); font-size: 12px; color: var(--dim); }
+
+  /* laboratório */
+  #log { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; background: #12131d; color: #9fe2b7;
+    border-radius: 14px; padding: 10px; height: 220px; overflow: auto; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+  .lab button { text-align: left; font-size: 14px; padding: 12px; }
+  #scanCod { text-align: center; font-size: 34px; font-weight: 800; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 12px 0; }
 </style>
 </head>
 <body>
 
-<header>
-  <span class="dot" id="dot"></span>
-  <h1>Som do Carro</h1>
-  <button id="btTodos">Buscar todos</button>
+<div class="topo">
+  <div class="estado"><span class="dot" id="dot"></span><span id="status">Desconectado</span></div>
   <button id="btConectar">Conectar</button>
-</header>
-<div id="status">Desconectado</div>
-<div id="semBT" class="aviso" hidden>
-  Este navegador não tem Web Bluetooth. Use o Chrome (Windows ou Android) ou, no iPhone, o app Bluefy.
 </div>
+<div id="semBT" class="aviso" hidden>Este navegador não tem Bluetooth para sites. No iPhone use o app Bluefy; no computador, o Edge ou o Chrome.</div>
 
-<!-- VISOR -->
-<div class="card" id="visorCard">
-  <button id="sairCheio">Sair</button>
-  <div id="visor">
-    <div id="fonte">—</div>
-    <div id="musica">Nenhuma música</div>
-    <div id="faixa"></div>
-    <div class="barra"><div id="progresso"></div></div>
-    <div class="tempos"><span id="tAtual">0:00</span><span id="tTotal">0:00</span></div>
+<!-- ================= 1. CONTROLE ================= -->
+<section class="pagina ativa" id="pg-controle">
+  <div class="cartao" style="padding:22px 16px 26px">
+    <div class="remoto">
+      <button class="quad" id="btPower" title="Ligar/desligar">
+        <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+      </button>
+      <div></div>
+      <button class="quad" id="btModo" title="Trocar entre Bluetooth e USB">
+        <svg viewBox="0 0 24 24" id="icoModo"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+        <span id="txtModo">BT</span>
+      </button>
+
+      <div class="dpad-area">
+        <div class="lado-dpad">
+          <button class="redondo" data-sem="TOOLS">TOOLS</button>
+          <button class="redondo" data-sem="Voltar" title="Voltar">
+            <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+          </button>
+        </div>
+        <div class="dpad-wrap">
+          <div class="dpad"></div>
+          <button class="seta cima" id="btCima" title="Próxima pasta (por enquanto +10 faixas)"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="seta baixo" id="btBaixo" title="Pasta anterior (por enquanto −10 faixas)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="seta esq" id="btEsq" title="Música anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="seta dir" id="btDir" title="Próxima música"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="meio" data-sem="OK">OK</button>
+        </div>
+        <div class="lado-dpad">
+          <button class="redondo" data-sem="INFO">INFO</button>
+          <button class="redondo" data-sem="EXIT">EXIT</button>
+        </div>
+      </div>
+
+      <div class="baixo3">
+        <div class="pilula">
+          <button id="volMais" title="Aumentar volume">+</button>
+          <b>VOL</b>
+          <button id="volMenos" title="Diminuir volume">−</button>
+        </div>
+        <div class="centro3">
+          <button class="redondo" data-sem="MENU" style="font-size:12px">MENU</button>
+          <button class="redondo" id="btMute" title="Mudo">
+            <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+          </button>
+          <button class="redondo" data-sem="Entrada" title="Entrada">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M13 9l3 3-3 3"/></svg>
+          </button>
+        </div>
+        <div class="pilula">
+          <button data-sem="CH +">+</button>
+          <b>CH</b>
+          <button data-sem="CH −">−</button>
+        </div>
+      </div>
+    </div>
   </div>
-  <button id="btCheio" style="width:100%">Visor em tela cheia</button>
-</div>
 
-<!-- CONTROLES -->
-<div class="card">
-  <h2>Reprodução</h2>
-  <div class="grid g4">
-    <button data-cmd="0101">⏻ Ligar/Desl.</button>
-    <button data-cmd="030100">⏮ Anterior</button>
+  <h2>Mais funções</h2>
+  <div class="grade g3">
     <button id="btPlay">⏯ Play/Pausa</button>
-    <button data-cmd="030200">⏭ Próxima</button>
-  </div>
-</div>
-
-<div class="card">
-  <h2>Volume</h2>
-  <div class="row">
-    <button id="volMenos" style="min-width:64px">−</button>
-    <input type="range" id="vol" min="0" max="40" value="0">
-    <button id="volMais" style="min-width:64px">+</button>
-    <div id="volNum">—</div>
-    <button data-cmd="0901" id="btMute">🔇 Mudo</button>
-  </div>
-</div>
-
-<div class="card">
-  <h2>Ajuste de som</h2>
-  <div id="ajustes"></div>
-  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px">
-    <button id="btZerarSom">Voltar tudo para 0</button>
-    <button id="btLoud">Loudness (liga/desliga)</button>
-  </div>
-  <h2 style="margin-top:14px">Equalizador</h2>
-  <div class="grid g3" id="eqs">
-    <button data-eq="0">Normal</button>
-    <button data-eq="1">Pop</button>
-    <button data-eq="2">Rock</button>
-    <button data-eq="3">Jazz</button>
-    <button data-eq="4">Clássico</button>
-    <button data-eq="5">Country</button>
-  </div>
-  <h2 style="margin-top:14px">Meus perfis</h2>
-  <div class="row">
-    <input type="text" id="perfilNome" placeholder="Nome do perfil (ex.: Estrada)" style="font-family:inherit">
-    <button id="btSalvarPerfil">Salvar</button>
-  </div>
-  <div id="perfis" class="grid" style="margin-top:10px"></div>
-  <small>O perfil guarda grave, agudo, balanço, fader e o equalizador escolhido. Fica salvo neste celular e neste navegador.</small>
-</div>
-
-<div class="card">
-  <h2>Fonte</h2>
-  <div class="grid g4">
-    <button data-cmd="0805" data-fonte="5">Bluetooth</button>
-    <button data-cmd="0802" data-fonte="2">USB</button>
-    <button data-cmd="0806" data-fonte="6">AUX</button>
-    <button data-cmd="0804" data-fonte="4">Rádio FM</button>
-  </div>
-</div>
-
-<!-- EXTRAS (comandos encontrados no CarLive que ele não mostra na tela) -->
-<div class="card">
-  <h2>Música no pendrive</h2>
-  <div class="grid g3" style="margin-bottom:10px">
     <button data-cmd="0203">🔁 Repetir</button>
     <button data-cmd="0204">🔀 Aleatório</button>
     <button data-cmd="0202">⏩ Introdução</button>
-    <button data-cmd="0205">⏪ −10 faixas</button>
-    <button data-cmd="0206">+10 faixas ⏩</button>
+    <button id="btRetroceder">◀◀ Segurar</button>
+    <button id="btAvancar">Segurar ▶▶</button>
   </div>
-  <small>Repetir, aleatório e introdução ligam e desligam a cada toque. Funcionam com o rádio no pendrive (são as teclas 2 a 6 do controle).</small>
-  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:10px">
-    <button id="btRetroceder">◀◀ Retroceder</button>
-    <button id="btAvancar">Avançar ▶▶</button>
+  <div class="linha" style="margin-top:10px">
+    <input type="text" id="numFaixa" inputmode="numeric" placeholder="Nº da faixa">
+    <button id="btIrFaixa" style="padding:12px 16px;white-space:nowrap">Tocar faixa</button>
   </div>
-  <div class="row" style="margin-top:10px">
-    <input type="text" id="numFaixa" inputmode="numeric" placeholder="Nº da faixa" style="font-family:inherit">
-    <button id="btIrFaixa">Tocar faixa</button>
+  <div class="grade g2" style="margin-top:10px">
+    <button data-cmd="0601">🕒 Mostrar relógio</button>
+    <button id="btAcertarHora">Acertar hora</button>
   </div>
-</div>
+  <div class="cartao">
+    <div class="linha"><b style="flex:1">Volume</b><b id="volNum">—</b></div>
+    <input type="range" id="vol" min="0" max="40" value="10">
+    <small>Os botões VOL partem deste valor. Se o rádio estiver em outro volume, ajuste aqui uma vez.</small>
+  </div>
+</section>
 
-<div class="card">
-  <h2>Visor</h2>
-  <div class="grid g3">
-    <button data-cmd="0601">🕒 Visor: relógio</button>
-    <button id="btAcertarHora">Acertar hora pelo celular</button>
-  </div>
-</div>
-
-<!-- LUZES -->
-<div class="card">
-  <h2>Cor do painel</h2>
-  <div class="grid g4" id="cores"></div>
-  <div class="card" style="background:var(--panel2)">
-    <h2>Automático personalizado</h2>
-    <div class="row">
-      <span>Trocar a cada</span>
-      <input type="range" id="velo" min="150" max="5000" step="50" value="800">
-      <b id="veloTxt" style="min-width:70px">0,8 s</b>
-    </div>
-    <div class="sel" id="corSel" style="margin:10px 0"></div>
-    <div class="row">
-      <button id="btCiclo" style="flex:1">▶ Iniciar ciclo</button>
-      <label class="row" style="gap:6px"><input type="checkbox" id="aleatorio"> ordem aleatória</label>
-    </div>
-    <small>O app manda as cores fixas em sequência no ritmo que você escolher. Se o rádio começar a ignorar trocas, aumente o intervalo.</small>
-  </div>
-</div>
-
-<!-- LABORATÓRIO: testes para descobrir funções que o CarLive não usa -->
-<div class="card">
-  <h2>Laboratório</h2>
-  <small>Toque em um teste, olhe o rádio e anote o que mudou (ou "nada"). Depois me mande os números com o resultado. Nenhum destes testes deve estragar o rádio. No máximo, algum pode mudar um ajuste.</small>
-  <div id="lab" style="margin-top:10px"></div>
-  <div class="card" style="background:var(--panel2)">
-    <h2>Varredura (para achar o DISP e as pastas)</h2>
-    <small>Escolha um grupo e vá tocando em "Próximo". Cada toque envia o código seguinte. Quando algo acontecer no rádio, anote o código que aparece aqui.</small>
-    <div class="row" style="margin-top:10px">
-      <select id="scanGrupo" style="flex:1;font:inherit;padding:12px;border-radius:12px;background:var(--panel);color:var(--txt);border:1px solid var(--line)"></select>
-    </div>
-    <div style="text-align:center;font-size:32px;font-weight:800;margin:12px 0;font-family:ui-monospace,Consolas,monospace" id="scanCod">—</div>
-    <div class="grid g3">
-      <button id="scanVoltar">◀ Anterior</button>
-      <button id="scanRepetir">↻ Repetir</button>
-      <button id="scanProx">Próximo ▶</button>
+<!-- ================= 2. SOM ================= -->
+<section class="pagina" id="pg-som">
+  <div class="cartao">
+    <div id="ajustes"></div>
+    <div class="grade g2" style="margin-top:10px">
+      <button id="btZerarSom">Voltar tudo para 0</button>
+      <button id="btLoud">Loudness</button>
     </div>
   </div>
-</div>
+  <h2>Equalizador</h2>
+  <div class="grade g3" id="eqs">
+    <button data-eq="0">Normal</button><button data-eq="1">Pop</button><button data-eq="2">Rock</button>
+    <button data-eq="3">Jazz</button><button data-eq="4">Clássico</button><button data-eq="5">Country</button>
+  </div>
+  <h2>Meus perfis</h2>
+  <div class="linha">
+    <input type="text" id="perfilNome" placeholder="Nome do perfil (ex.: Estrada)">
+    <button id="btSalvarPerfil" style="padding:12px 16px">Salvar</button>
+  </div>
+  <div id="perfis" class="grade" style="margin-top:10px"></div>
+  <p><small>O perfil guarda grave, agudo, balanço, fader e o equalizador. Fica salvo neste celular e neste navegador.</small></p>
+</section>
 
-<!-- TESTES -->
-<div class="card">
-  <h2>Testes (bytes em hexadecimal)</h2>
-  <div class="row">
-    <input type="text" id="hexIn" placeholder="ex.: 0E0103">
-    <button id="btEnviar">Enviar</button>
+<!-- ================= 3. CORES ================= -->
+<section class="pagina" id="pg-cores">
+  <div class="cartao" style="padding:22px 16px 26px">
+    <div class="remoto">
+      <button class="quad" id="btAutoNativo" title="Automático original do rádio" style="font-size:11px;font-weight:700">AUTO</button>
+      <div style="text-align:center"><span class="chip" id="corNome">—</span></div>
+      <button class="quad" id="btAleatorio" title="Ciclo em ordem aleatória">
+        <svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      </button>
+      <div class="dpad-area">
+        <div class="lado-dpad"><div></div></div>
+        <div class="dpad-wrap cor" id="dpadCor">
+          <div class="dpad"></div>
+          <button class="seta cima" id="corCima" title="Ciclo mais rápido"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="seta baixo" id="corBaixo" title="Ciclo mais lento"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="seta esq" id="corEsq" title="Cor anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="seta dir" id="corDir" title="Próxima cor"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="meio" id="btCiclo" title="Iniciar/parar ciclo" style="font-size:15px">CICLO</button>
+        </div>
+        <div class="lado-dpad"><div></div></div>
+      </div>
+    </div>
+    <div class="velo" id="veloTxt" style="margin-top:6px">0,8 s</div>
+    <div style="text-align:center"><small>▲ ▼ mudam a velocidade · ◀ ▶ trocam a cor · CICLO liga/desliga</small></div>
+  </div>
+  <h2>Cores</h2>
+  <div class="amostras" id="cores"></div>
+  <h2>Cores que entram no ciclo</h2>
+  <div class="amostras" id="corSel"></div>
+  <p><small>Toque para tirar ou colocar uma cor no ciclo. O rádio sempre escreve o nome da cor no visor; isso não dá para desligar.</small></p>
+</section>
+
+<!-- ================= 4. LABORATÓRIO ================= -->
+<section class="pagina" id="pg-lab">
+  <div class="grade g2">
+    <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
   </div>
-  <button id="btCopiar" style="width:100%;margin-top:10px">📋 Copiar registro (para mandar ao Claude)</button>
-  <div id="log" style="margin-top:10px"></div>
-</div>
+  <h2>Testes</h2>
+  <div class="lab" id="lab"></div>
+  <h2>Varredura</h2>
+  <div class="cartao">
+    <small>Escolha um grupo e vá tocando em "Próximo". Quando algo acontecer no rádio, anote o código.</small>
+    <select id="scanGrupo" style="margin-top:10px"></select>
+    <div id="scanCod">—</div>
+    <div class="grade g3">
+      <button id="scanVoltar">◀ Anterior</button><button id="scanRepetir">↻ Repetir</button><button id="scanProx">Próximo ▶</button>
+    </div>
+  </div>
+  <h2>Enviar código</h2>
+  <div class="linha">
+    <input type="text" id="hexIn" placeholder="ex.: 0E0103" style="font-family:ui-monospace,Menlo,monospace">
+    <button id="btEnviar" style="padding:12px 16px">Enviar</button>
+  </div>
+  <h2>Registro</h2>
+  <div id="log"></div>
+  <button id="btCopiar" style="width:100%;margin-top:10px;padding:14px">📋 Copiar registro (para mandar ao Claude)</button>
+</section>
+
+<nav>
+  <div class="itens">
+    <button class="ativa" data-pg="controle">
+      <svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 14h4M10 17h4"/></svg>Controle</button>
+    <button data-pg="som">
+      <svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Som</button>
+    <button data-pg="cores">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h1"/></svg>Cores</button>
+    <button data-pg="lab">
+      <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/><path d="M7 15h10"/></svg>Laboratório</button>
+  </div>
+</nav>
+
+<div id="toast"></div>
 
 <script>
 // ===== Protocolo (extraído do CarLive 2.290) =====
 // UUIDs completos: alguns navegadores (como o Bluefy) não aceitam a forma curta
 const SERVICE = '0000fff0-0000-1000-8000-00805f9b34fb', CHAR = '0000fff1-0000-1000-8000-00805f9b34fb';
+const u16 = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
+// Serviços que costumam existir em chips Bluetooth baratos. O navegador só deixa a página ver os pedidos aqui.
+const EXTRAS = [SERVICE, ...[0x180a, 0x180f, 0xffe0, 0xffe5, 0xfee7, 0xff00, 0xff10, 0xae00, 0xae30, 0xfe95, 0xfd00, 0xfff5].map(u16),
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+const FONTES = {1:'MODO',2:'USB',3:'CARTÃO SD',4:'RÁDIO FM',5:'BLUETOOTH',6:'AUX',7:'DAB',12:'AM'};
+const CORES = [ // índice usado no comando 0E <tipo> <índice>
+  {i:1, nome:'Vermelho', css:'#ff3b3b'}, {i:2, nome:'Verde', css:'#33e07a'},
+  {i:3, nome:'Azul', css:'#2f6bff'},     {i:4, nome:'Amarelo', css:'#ffd400'},
+  {i:5, nome:'Azul claro', css:'#36d6ff'}, {i:6, nome:'Roxo', css:'#c04dff'},
+  {i:7, nome:'Branco', css:'#ffffff'},
+];
+
+let dispositivo, carac, tocando = false, tipoLuz = 1, volMax = 40, modoAtual = null;
+let bufNome = '', bufTitulo = '', ultimaMusica = '';
+let fila = Promise.resolve();
+
+const $ = id => document.getElementById(id);
+const hex = b => [...(b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b))].map(x => x.toString(16).padStart(2,'0')).join('').toUpperCase();
+const deHex = s => new Uint8Array((s.replace(/[^0-9a-f]/gi,'').match(/../g) || []).map(h => parseInt(h,16)));
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const ler = (k, padrao) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? padrao : v; } catch { return padrao; } };
+
 // Mostra qualquer tipo de erro por extenso (o Bluefy às vezes manda erros sem "message")
 function textoErro(e) {
   if (!e) return 'erro desconhecido';
@@ -242,22 +342,6 @@ function textoErro(e) {
 }
 window.addEventListener('error', ev => log('ERRO na página: ' + ev.message));
 window.addEventListener('unhandledrejection', ev => log('ERRO: ' + textoErro(ev.reason)));
-const FONTES = {1:'MODO',2:'USB',3:'CARTÃO SD',4:'RÁDIO FM',5:'BLUETOOTH',6:'AUX',7:'DAB',12:'AM'};
-const CORES = [ // índice usado no comando 0E <tipo> <índice>
-  {i:1, nome:'Vermelho', css:'#ff3b3b'}, {i:2, nome:'Verde', css:'#33e07a'},
-  {i:3, nome:'Azul', css:'#2f6bff'},     {i:4, nome:'Amarelo', css:'#ffd400'},
-  {i:5, nome:'Azul claro', css:'#36d6ff'}, {i:6, nome:'Roxo', css:'#c04dff'},
-  {i:7, nome:'Branco', css:'#ffffff'},
-];
-
-let dispositivo, carac, tocando = false, tipoLuz = 1, volMax = 40;
-let bufNome = '', bufTitulo = '';
-let fila = Promise.resolve();
-
-const $ = id => document.getElementById(id);
-const hex = b => [...(b instanceof Uint8Array ? b : new Uint8Array(b.buffer || b))].map(x => x.toString(16).padStart(2,'0')).join('').toUpperCase();
-const deHex = s => new Uint8Array((s.replace(/[^0-9a-f]/gi,'').match(/../g) || []).map(h => parseInt(h,16)));
-const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 
 function log(txt) {
   const el = $('log'); const t = new Date().toLocaleTimeString();
@@ -266,15 +350,27 @@ function log(txt) {
   el.scrollTop = el.scrollHeight;
 }
 function status(txt, ok) { $('status').textContent = txt; $('dot').classList.toggle('ok', !!ok); }
+let toastT = null, avisoTrava = 0;
+function aviso(txt, prioridade) {
+  if (!prioridade && Date.now() < avisoTrava) return;
+  if (prioridade) avisoTrava = Date.now() + 1200;
+  const t = $('toast'); t.textContent = txt; t.classList.add('mostra');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('mostra'), 1300);
+}
+
+// ===== Navegação entre as páginas =====
+document.querySelectorAll('nav [data-pg]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav [data-pg]').forEach(x => x.classList.toggle('ativa', x === b));
+  document.querySelectorAll('.pagina').forEach(p => p.classList.toggle('ativa', p.id === 'pg-' + b.dataset.pg));
+  window.scrollTo(0, 0);
+});
 
 // ===== Conexão =====
-// todos = true mostra qualquer aparelho Bluetooth por perto.
-// Cada busca precisa partir direto de um clique (regra do navegador).
+// todos = true mostra qualquer aparelho Bluetooth por perto. Cada busca precisa partir de um clique.
 async function conectar(todos) {
   if (!navigator.bluetooth) { $('semBT').hidden = false; return; }
   try {
     status(todos ? 'Mostrando todos os aparelhos…' : 'Procurando o rádio…');
-    // filtro pelo nome que o rádio anuncia ("RS-2751BR PLUS-APP"); funciona no Edge, Chrome e Bluefy
     dispositivo = await navigator.bluetooth.requestDevice(todos
       ? { acceptAllDevices: true, optionalServices: EXTRAS }
       : { filters: [{ namePrefix: 'RS-2751' }, { services: [SERVICE] }], optionalServices: EXTRAS });
@@ -284,13 +380,13 @@ async function conectar(todos) {
   } catch (e) {
     const msg = textoErro(e);
     log('ERRO: ' + msg);
-    if (e && e.name === 'NotFoundError') status('Rádio não encontrado ou busca cancelada. Tente "Buscar todos".');
+    if (e && e.name === 'NotFoundError') status('Busca cancelada');
     else status('Erro: ' + msg);
   }
 }
 
 async function abrirGatt() {
-  status('Conectando a ' + (dispositivo.name || 'rádio') + '…');
+  status('Conectando…');
   let passo = '1. conectar';
   try {
     log('Passo 1: conectando…');
@@ -299,7 +395,7 @@ async function abrirGatt() {
     log('Passo 2: lendo serviços…');
     try {
       const todos = await gatt.getPrimaryServices();
-      log('Serviços: ' + todos.map(s => String(s.uuid).toUpperCase()).join(', '));
+      log('Serviços: ' + todos.map(s => curto(s.uuid)).join(', '));
       await escutarTudo(todos);
     } catch (e) { log('(não deu para listar todos: ' + textoErro(e) + ')'); }
     passo = '3. serviço FFF0';
@@ -314,21 +410,20 @@ async function abrirGatt() {
   } catch (e) {
     throw new Error(`falhou no passo ${passo}: ${textoErro(e)}`);
   }
-  status('Conectado: ' + (dispositivo.name || 'rádio'), true);
-  $('btConectar').textContent = 'Desconectar';
+  status(dispositivo.name || 'Conectado', true);
+  $('btConectar').textContent = 'Desconectar'; $('btConectar').classList.add('ligado');
   log('Conectado. Pedindo estado atual (sincronizar)…');
   setTimeout(() => enviar('0103'), 600); // o app original espera 1,5 s antes deste comando
 }
 
-// Escuta as mensagens do rádio. Navegadores diferentes (Edge, Bluefy) entregam o
-// valor de jeitos um pouco diferentes, então aceitamos todos.
+// Escuta as mensagens do rádio. Navegadores diferentes (Edge, Bluefy) entregam o valor de jeitos diferentes.
 let escutados = new Set(), ultimoEvento = '', ultimoEventoT = 0, recebidos = 0;
+let leitura = null, ultimoLido = '', ultimoEnviado = '', modoLeitura = false;
 function aoReceber(ev) {
   const alvo = ev && (ev.target || ev.currentTarget || ev.srcElement);
   let val = (alvo && alvo.value) || (ev && ev.value) || (carac && carac.value);
   if (!val) { log('(evento sem dados)'); return; }
-  const v = val instanceof DataView ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength)
-          : new Uint8Array(val.buffer || val);
+  const v = val instanceof DataView ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength) : new Uint8Array(val.buffer || val);
   const h = hex(v), agora = Date.now();
   if (h === ultimoEvento && agora - ultimoEventoT < 40) return; // mesmo evento chegando por dois caminhos
   ultimoEvento = h; ultimoEventoT = agora;
@@ -341,8 +436,7 @@ function escutar(c) {
   c.addEventListener('characteristicvaluechanged', aoReceber);
   if (!c.oncharacteristicvaluechanged) c.oncharacteristicvaluechanged = aoReceber;
 }
-// Se em 4 s nada chegar, lê o valor atual uma vez e avisa no registro
-function verificarRecebimento() {
+function verificarRecebimento() { // se em 4 s nada chegar, lê o valor atual uma vez e anota no registro
   setTimeout(async () => {
     if (recebidos > 0 || !carac) return;
     log('Nenhuma mensagem do rádio em 4 s. Tentando ler o valor atual…');
@@ -350,21 +444,14 @@ function verificarRecebimento() {
     catch (e) { log('Leitura direta falhou: ' + textoErro(e)); }
   }, 4000);
 }
-
-// Serviços que costumam existir em chips Bluetooth baratos. O navegador só deixa
-// a página ver os serviços pedidos aqui.
-const u16 = n => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
-const EXTRAS = [SERVICE, ...[0x180a, 0x180f, 0xffe0, 0xffe5, 0xfee7, 0xff00, 0xff10, 0xae00, 0xae30, 0xfe95, 0xfd00, 0xfff5].map(u16),
-  '49535343-fe7d-4ae5-8fa9-9fafd205e455', '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
-// Lista todos os canais (características) de todos os serviços e escuta os que avisam
+// Lista todos os canais de todos os serviços e escuta os que avisam
 async function escutarTudo(servicos) {
   for (const sv of servicos) {
     let cs = [];
     try { cs = await sv.getCharacteristics(); } catch (e) { log(`  ${curto(sv.uuid)}: sem canais (${textoErro(e)})`); continue; }
     for (const c of cs) {
       const p = c.properties;
-      const tipos = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', ');
-      log(`  ${curto(sv.uuid)} → canal ${curto(c.uuid)}: ${tipos}`);
+      log(`  ${curto(sv.uuid)} → canal ${curto(c.uuid)}: ` + ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', '));
       if (curto(c.uuid) === 'FFF1') continue; // tratado à parte
       if (p.notify || p.indicate) {
         c.addEventListener('characteristicvaluechanged', ev => {
@@ -379,45 +466,33 @@ async function escutarTudo(servicos) {
 }
 function curto(u) { u = String(u).toUpperCase(); return /^0000[0-9A-F]{4}-0000-1000-8000-00805F9B34FB$/.test(u) ? u.slice(4, 8) : u; }
 
-// Liga o recebimento de dados do rádio. O CarLive escreve "ligar" em todos os
-// descritores da FFF1; o Windows é mais exigente, então tentamos vários caminhos.
-let leitura = null, ultimoLido = '', ultimoEnviado = '', modoLeitura = false;
+// Liga o recebimento. O Windows é exigente, então tentamos vários caminhos.
 async function ativarRecebimento() {
   let descs = [];
   try {
     descs = await carac.getDescriptors();
-    log('Descritores da FFF1: ' + (descs.map(d => d.uuid.slice(4, 8).toUpperCase()).join(', ') || 'nenhum'));
+    log('Descritores da FFF1: ' + (descs.map(d => curto(d.uuid)).join(', ') || 'nenhum'));
   } catch (e) { log('(sem lista de descritores: ' + textoErro(e) + ')'); }
-
   try { escutar(await carac.startNotifications()); log('Passo 5: recebimento ativado ✔'); verificarRecebimento(); return; }
   catch (e) { log('Passo 5, tentativa 1 falhou: ' + textoErro(e)); }
-
-  // Tentativa 2: escrever "ligar" (01 00) nos descritores fora do padrão, como o CarLive faz
-  for (const d of descs) {
-    if (d.uuid.startsWith('00002902')) continue; // o navegador não deixa escrever neste
-    try { await d.writeValue(new Uint8Array([1, 0])); log('Escrevi 01 00 no descritor ' + d.uuid.slice(4, 8)); }
-    catch (e) { log('Descritor ' + d.uuid.slice(4, 8) + ' recusou: ' + textoErro(e)); }
+  for (const d of descs) { // escrever "ligar" (01 00) nos descritores fora do padrão, como o CarLive faz
+    if (String(d.uuid).startsWith('00002902')) continue;
+    try { await d.writeValue(new Uint8Array([1, 0])); log('Escrevi 01 00 no descritor ' + curto(d.uuid)); }
+    catch (e) { log('Descritor ' + curto(d.uuid) + ' recusou: ' + textoErro(e)); }
   }
   try { escutar(await carac.startNotifications()); log('Passo 5: recebimento ativado na tentativa 2 ✔'); verificarRecebimento(); return; }
   catch (e) { log('Passo 5, tentativa 2 falhou: ' + textoErro(e)); }
-
-  // Tentativa 3: ler a FFF1 de tempos em tempos (pega pelo menos o estado mais recente)
-  if (carac.properties.read) {
+  if (carac.properties.read) { // modo reserva: ler de tempos em tempos
     log('Passo 5: usando leitura periódica (modo reserva).');
     modoLeitura = true;
-    // a leitura entra na mesma fila dos comandos, para não dar "operation already in progress"
-    leitura = setInterval(() => {
-      fila = fila.then(async () => { try { if (carac) await carac.readValue(); } catch (e) {} });
-    }, 700);
-  } else {
-    log('Passo 5: o rádio não permite leitura. Por enquanto, a página só envia comandos.');
-  }
+    leitura = setInterval(() => { fila = fila.then(async () => { try { if (carac) await carac.readValue(); } catch (e) {} }); }, 700);
+  } else log('Passo 5: o rádio não permite leitura. Por enquanto, a página só envia comandos.');
 }
 
 function aoDesconectar() {
   if (leitura) clearInterval(leitura); leitura = null; modoLeitura = false;
   carac = null; pararCiclo();
-  status('Desconectado'); $('btConectar').textContent = 'Conectar';
+  status('Desconectado'); $('btConectar').textContent = 'Conectar'; $('btConectar').classList.remove('ligado');
   log('Desconectado.');
 }
 
@@ -438,6 +513,7 @@ function enviar(h) {
       log('→ ' + ultimoEnviado);
     } catch (e) { log('ERRO ao enviar ' + hex(dados) + ': ' + textoErro(e)); }
   });
+  if (!carac) aviso('Toque em Conectar primeiro', true);
   return fila;
 }
 
@@ -447,27 +523,21 @@ function tratar(b) {
   log('← ' + h);
   const P = p => h.startsWith(p);
   const num = (a, z) => parseInt(h.slice(a, z), 16);
-
-  if (P('0800')) { $('fonte').textContent = 'DESLIGADO'; return; }
-  if (P('08') && h.length >= 4) { mostrarFonte(num(2,4)); return; }
+  if (P('0800')) return;
+  if (P('08') && h.length >= 4) { mostrarModo(num(2,4)); return; }
   if (P('010201')) { tocando = true; return; }
   if (P('010202')) { tocando = false; return; }
   if (P('0403')) { // volume e volume máximo
     const v = num(4,6); if (h.length >= 8) volMax = num(6,8) || volMax;
-    $('vol').max = volMax; $('vol').value = v; $('volNum').textContent = v; return; }
+    $('vol').max = volMax; definirVolTela(v); return; }
   if (P('090101')) { $('btMute').classList.add('on'); return; }
   if (P('090100')) { $('btMute').classList.remove('on'); return; }
-  // nome da música: vários pacotes, texto em UTF-16
-  if (P('0C010000')) { bufNome += h.slice(8); mostrarMusica(utf16(bufNome)); bufNome = ''; return; }
+  // nome da música: vários pacotes. Guardado para quando o visor voltar.
+  if (P('0C010000')) { bufNome += h.slice(8); ultimaMusica = utf16(bufNome); bufNome = ''; log('MÚSICA: ' + ultimaMusica); aviso('♪ ' + ultimaMusica); return; }
   if (P('0C010001')) { bufNome += h.slice(8); return; }
-  if (P('0C010100')) { bufTitulo += h.slice(8); mostrarMusica(utf8(bufTitulo)); bufTitulo = ''; return; }
+  if (P('0C010100')) { bufTitulo += h.slice(8); ultimaMusica = utf8(bufTitulo); bufTitulo = ''; log('TÍTULO: ' + ultimaMusica); aviso('♪ ' + ultimaMusica); return; }
   if (P('0C010101')) { bufTitulo += h.slice(8); return; }
-  if (P('0305')) { bufNome = ''; $('faixa').textContent = 'Faixa ' + num(4,8); return; }
-  if (P('0405') && h.length >= 12) {
-    const pos = num(4,8), dur = num(8,12);
-    $('tAtual').textContent = mmss(pos); $('tTotal').textContent = mmss(dur);
-    $('progresso').style.width = dur ? (100*pos/dur) + '%' : 0; return; }
-  if (P('0D01')) { mostrarMusica((num(4,8)/100).toFixed(1) + ' MHz'); return; }
+  if (P('0305')) { bufNome = ''; return; }
   if (/^0A0[1-4]/.test(h) && h.length >= 6) { mostrarAjuste(b[1], b[2], b.length >= 4 ? b[3] : 0); return; }
   if (/^0E0[1-5]/.test(h)) { tipoLuz = b[1]; log(`(tipo de luz = ${tipoLuz})`); return; }
 }
@@ -476,86 +546,191 @@ function utf16(hx) {
   return new TextDecoder('utf-16le').decode(by.slice(0, n)).replace(/\0/g, '').trim();
 }
 function utf8(hx) { return new TextDecoder('utf-8').decode(deHex(hx)).replace(/\0/g, '').trim(); }
-function mostrarMusica(t) { $('musica').textContent = t || '—'; }
-function mostrarFonte(n) {
-  $('fonte').textContent = FONTES[n] || ('FONTE ' + n);
-  document.querySelectorAll('[data-fonte]').forEach(x => x.classList.toggle('on', +x.dataset.fonte === n));
-}
 
-// ===== Cores =====
-let corAtual = 0, timer = null, passo = 0;
-function enviarCor(i) {
-  enviar(new Uint8Array([0x0E, tipoLuz, i]));
-  corAtual = i;
-  document.querySelectorAll('.cor').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
+// ===== Página 1: controle =====
+function mostrarModo(n) {
+  modoAtual = n;
+  $('txtModo').textContent = n === 5 ? 'BT' : n === 2 ? 'USB' : (FONTES[n] || '?').slice(0, 4);
 }
-function montarCores() {
-  for (const c of CORES) {
-    const bt = document.createElement('button');
-    bt.className = 'cor'; bt.textContent = c.nome; bt.dataset.i = c.i; bt.style.background = c.css;
-    bt.onclick = () => { pararCiclo(); enviarCor(c.i); };
-    $('cores').append(bt);
-    const lb = document.createElement('label');
-    lb.innerHTML = `<input type="checkbox" value="${c.i}" checked> <span style="color:${c.css}">●</span> ${c.nome}`;
-    $('corSel').append(lb);
-  }
-  const auto = document.createElement('button');
-  auto.textContent = 'Auto (original)'; auto.onclick = () => { pararCiclo(); enviar(new Uint8Array([0x0E, tipoLuz, 8])); };
-  $('cores').append(auto);
-}
-function iniciarCiclo() {
-  const lista = [...$('corSel').querySelectorAll('input:checked')].map(x => +x.value);
-  if (lista.length < 2) { alert('Marque pelo menos 2 cores.'); return; }
-  pararCiclo(); passo = 0;
-  const tick = () => {
-    let i;
-    if ($('aleatorio').checked) { do { i = lista[Math.floor(Math.random()*lista.length)]; } while (i === corAtual && lista.length > 1); }
-    else i = lista[passo++ % lista.length];
-    enviarCor(i);
-  };
-  tick(); timer = setInterval(tick, +$('velo').value);
-  $('btCiclo').textContent = '■ Parar ciclo'; $('btCiclo').classList.add('on');
-}
-function pararCiclo() {
-  if (timer) clearInterval(timer); timer = null;
-  $('btCiclo').textContent = '▶ Iniciar ciclo'; $('btCiclo').classList.remove('on');
-}
-
-// ===== Ligações da interface =====
-$('btConectar').onclick = () => (dispositivo && dispositivo.gatt.connected) ? dispositivo.gatt.disconnect() : conectar(false);
-$('btTodos').onclick = () => conectar(true);
-document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => enviar(b.dataset.cmd));
+// Alterna só entre Bluetooth (08 05) e USB (08 02)
+$('btModo').onclick = () => {
+  const vaiPara = modoAtual === 5 ? 2 : 5;
+  enviar(new Uint8Array([8, vaiPara])); mostrarModo(vaiPara);
+  aviso(vaiPara === 5 ? 'Bluetooth' : 'USB / pendrive');
+};
+$('btPower').onclick = () => { enviar('0101'); aviso('Liga / desliga'); };
+$('btEsq').onclick = () => { enviar('030100'); aviso('⏮ Música anterior'); };
+$('btDir').onclick = () => { enviar('030200'); aviso('Próxima música ⏭'); };
+// O rádio não tem comando de pasta pelo Bluetooth; por enquanto ▲ ▼ pulam 10 faixas (teclas 6 e 5 do controle)
+$('btCima').onclick = () => { enviar('0206'); aviso('+10 faixas'); };
+$('btBaixo').onclick = () => { enviar('0205'); aviso('−10 faixas'); };
+$('btMute').onclick = () => { enviar('0901'); aviso('Mudo'); };
+document.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => aviso(b.dataset.sem + ': sem função ainda'));
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => { enviar(b.dataset.cmd); aviso(b.textContent.trim()); });
 $('btPlay').onclick = () => enviar(tocando ? '010202' : '010201');
-$('vol').onchange = e => enviar(new Uint8Array([4, 3, +e.target.value]));
-function mudarVol(d) { // o CarLive só usa "definir volume" (04 03 VV)
+
+// Volume: o rádio só aceita "definir volume" (04 03 VV), então o app guarda o último valor
+function definirVolTela(v) { $('vol').value = v; $('volNum').textContent = v; guardar('somcarro.vol', v); }
+function mudarVol(d) {
   const v = Math.max(0, Math.min(+$('vol').max, +$('vol').value + d));
-  $('vol').value = v; $('volNum').textContent = v; enviar(new Uint8Array([4, 3, v]));
+  definirVolTela(v); enviar(new Uint8Array([4, 3, v])); aviso('Volume ' + v);
 }
-$('volMenos').onclick = () => mudarVol(-1);
-$('volMais').onclick = () => mudarVol(+1);
+function repetirSegurando(bt, acao) { // segurar o botão repete a ação
+  let t1 = null, t2 = null;
+  const parar = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+  bt.addEventListener('pointerdown', e => { e.preventDefault(); acao(); t1 = setTimeout(() => t2 = setInterval(acao, 180), 450); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bt.addEventListener(ev, parar));
+}
+repetirSegurando($('volMais'), () => mudarVol(+1));
+repetirSegurando($('volMenos'), () => mudarVol(-1));
 $('vol').oninput = e => $('volNum').textContent = e.target.value;
-$('velo').oninput = e => { $('veloTxt').textContent = (e.target.value/1000).toLocaleString('pt-BR') + ' s'; if (timer) iniciarCiclo(); };
-$('btCiclo').onclick = () => timer ? pararCiclo() : iniciarCiclo();
-$('btEnviar').onclick = () => enviar($('hexIn').value);
+$('vol').onchange = e => { definirVolTela(+e.target.value); enviar(new Uint8Array([4, 3, +e.target.value])); };
+definirVolTela(ler('somcarro.vol', 10));
+
 $('btAcertarHora').onclick = () => { // 06 02 hora min seg ano-2000 mês dia
   const d = new Date();
   enviar(new Uint8Array([6, 2, d.getHours(), d.getMinutes(), d.getSeconds(), d.getFullYear() - 2000, d.getMonth() + 1, d.getDate()]));
+  aviso('Hora acertada');
 };
 $('btIrFaixa').onclick = () => {
   const n = parseInt($('numFaixa').value, 10);
-  if (!(n > 0 && n < 65536)) { alert('Digite o número da faixa.'); return; }
-  enviar(new Uint8Array([3, 5, n >> 8, n & 255]));
+  if (!(n > 0 && n < 65536)) { aviso('Digite o número da faixa'); return; }
+  enviar(new Uint8Array([3, 5, n >> 8, n & 255])); aviso('Faixa ' + n);
 };
-// segurar para avançar/retroceder dentro da música: início, continua, para
-function segurar(bt, cod) {
+function segurar(bt, cod) { // avançar/retroceder dentro da música: início, continua, para
   let t = null;
   const ini = e => { e.preventDefault(); enviar(new Uint8Array([3, cod, 0])); t = setInterval(() => enviar(new Uint8Array([3, cod, 1])), 300); };
   const fim = () => { if (!t) return; clearInterval(t); t = null; enviar(new Uint8Array([3, cod, 2])); };
-  bt.addEventListener('pointerdown', ini); bt.addEventListener('pointerup', fim);
-  bt.addEventListener('pointerleave', fim); bt.addEventListener('pointercancel', fim);
+  bt.addEventListener('pointerdown', ini);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bt.addEventListener(ev, fim));
 }
 segurar($('btRetroceder'), 6); segurar($('btAvancar'), 7);
-// ===== Laboratório =====
+
+// ===== Página 2: som =====
+const AJUSTES = [ // 0A <tipo> <valor>, valor 0–14 com 7 = centro
+  {t:1, nome:'Grave', esq:'−', dir:'+'}, {t:2, nome:'Agudo', esq:'−', dir:'+'},
+  {t:3, nome:'Balanço', esq:'Esquerda', dir:'Direita'}, {t:4, nome:'Fader', esq:'Trás', dir:'Frente'},
+];
+const ajMax = {1:7, 2:7, 3:7, 4:7};
+for (const a of AJUSTES) {
+  const row = document.createElement('div'); row.className = 'ajuste';
+  row.innerHTML = `<b>${a.nome}</b><input type="range" id="aj${a.t}" min="-7" max="7" value="0" step="1"><span class="v" id="ajv${a.t}">0</span>
+    <div class="lados"><span>${a.esq}</span><span>${a.dir}</span></div>`;
+  $('ajustes').append(row);
+  const sl = row.querySelector('input');
+  let ultimo = null, espera = null;
+  const mandar = () => { const v = +sl.value; if (v === ultimo) return; ultimo = v; enviar(new Uint8Array([0x0A, a.t, v + ajMax[a.t]])); };
+  sl.oninput = () => { $('ajv' + a.t).textContent = (sl.value > 0 ? '+' : '') + sl.value;
+    if (!espera) espera = setTimeout(() => { espera = null; mandar(); }, 200); };
+  sl.onchange = () => { clearTimeout(espera); espera = null; mandar(); };
+}
+function mostrarAjuste(t, bruto, max) {
+  if (max) { ajMax[t] = max; const sl = $('aj' + t); sl.min = -max; sl.max = max; }
+  const v = bruto - ajMax[t]; $('aj' + t).value = v; $('ajv' + t).textContent = (v > 0 ? '+' : '') + v;
+}
+$('btZerarSom').onclick = () => { for (const a of AJUSTES) { mostrarAjuste(a.t, ajMax[a.t]); enviar(new Uint8Array([0x0A, a.t, ajMax[a.t]])); } aviso('Tudo em 0'); };
+$('btLoud').onclick = () => { enviar('0404'); aviso('Loudness'); };
+
+let eqAtual = null;
+const NOMES_EQ = ['Normal','Pop','Rock','Jazz','Clássico','Country'];
+function escolherEq(n) {
+  eqAtual = n; enviar(new Uint8Array([0x0B, n]));
+  document.querySelectorAll('[data-eq]').forEach(x => x.classList.toggle('on', +x.dataset.eq === n));
+}
+document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { escolherEq(+b.dataset.eq); aviso(NOMES_EQ[+b.dataset.eq]); });
+
+const CHAVE_PERFIS = 'somcarro.perfis';
+function desenharPerfis() {
+  const l = ler(CHAVE_PERFIS, []); $('perfis').innerHTML = '';
+  if (!l.length) { $('perfis').innerHTML = '<small>Nenhum perfil salvo ainda.</small>'; return; }
+  l.forEach((p, i) => {
+    const row = document.createElement('div'); row.className = 'linha';
+    const resumo = `G ${p.aj[1]} · A ${p.aj[2]} · Bal ${p.aj[3]} · Fad ${p.aj[4]}` + (p.eq != null ? ' · ' + NOMES_EQ[p.eq] : '');
+    const ap = document.createElement('button'); ap.style.cssText = 'flex:1;text-align:left;padding:12px 14px';
+    ap.innerHTML = `<b>${p.nome.replace(/[<>&]/g, '')}</b><br><small>${resumo}</small>`;
+    ap.onclick = () => aplicarPerfil(p);
+    const del = document.createElement('button'); del.textContent = '🗑'; del.style.cssText = 'width:56px;align-self:stretch';
+    del.onclick = () => { if (confirm('Apagar o perfil "' + p.nome + '"?')) { const l2 = ler(CHAVE_PERFIS, []); l2.splice(i, 1); guardar(CHAVE_PERFIS, l2); desenharPerfis(); } };
+    row.append(ap, del); $('perfis').append(row);
+  });
+}
+function aplicarPerfil(p) {
+  if (p.eq != null) escolherEq(p.eq);
+  for (const t of [1, 2, 3, 4]) { const v = p.aj[t]; mostrarAjuste(t, v + ajMax[t]); enviar(new Uint8Array([0x0A, t, v + ajMax[t]])); }
+  aviso('Perfil: ' + p.nome);
+}
+$('btSalvarPerfil').onclick = () => {
+  const nome = $('perfilNome').value.trim();
+  if (!nome) { aviso('Dê um nome para o perfil'); return; }
+  const aj = {}; for (const t of [1, 2, 3, 4]) aj[t] = +$('aj' + t).value;
+  const l = ler(CHAVE_PERFIS, []).filter(p => p.nome !== nome);
+  l.push({ nome, aj, eq: eqAtual }); guardar(CHAVE_PERFIS, l);
+  $('perfilNome').value = ''; desenharPerfis(); aviso('Perfil salvo');
+};
+desenharPerfis();
+
+// ===== Página 3: cores =====
+let corAtual = 0, timer = null, passoCiclo = 0, aleatorio = ler('somcarro.aleat', false);
+let velocidade = ler('somcarro.velo', 800);
+let noCiclo = new Set(ler('somcarro.ciclo', CORES.map(c => c.i)));
+const VELOS = [150, 200, 300, 400, 500, 650, 800, 1000, 1300, 1600, 2000, 2500, 3000, 4000, 5000];
+function enviarCor(i) {
+  enviar(new Uint8Array([0x0E, tipoLuz, i]));
+  corAtual = i;
+  const c = CORES.find(x => x.i === i);
+  $('dpadCor').style.setProperty('--corAtual', c ? c.css : '#fff');
+  $('corNome').textContent = c ? c.nome : '—';
+  document.querySelectorAll('#cores .amostra').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
+}
+function montarCores() {
+  for (const c of CORES) {
+    const a = document.createElement('button'); a.className = 'amostra'; a.dataset.i = c.i; a.style.background = c.css; a.title = c.nome;
+    a.onclick = () => { pararCiclo(); enviarCor(c.i); };
+    $('cores').append(a);
+    const s = document.createElement('button'); s.className = 'amostra'; s.dataset.i = c.i; s.style.background = c.css; s.title = c.nome;
+    s.onclick = () => { noCiclo.has(c.i) ? noCiclo.delete(c.i) : noCiclo.add(c.i); guardar('somcarro.ciclo', [...noCiclo]); marcarCiclo(); if (timer) iniciarCiclo(); };
+    $('corSel').append(s);
+  }
+  marcarCiclo();
+}
+function marcarCiclo() { document.querySelectorAll('#corSel .amostra').forEach(x => x.classList.toggle('fora', !noCiclo.has(+x.dataset.i))); }
+function iniciarCiclo() {
+  const lista = CORES.map(c => c.i).filter(i => noCiclo.has(i));
+  if (lista.length < 2) { aviso('Deixe pelo menos 2 cores no ciclo'); return; }
+  if (timer) clearInterval(timer);
+  const tick = () => {
+    let i;
+    if (aleatorio) { do { i = lista[Math.floor(Math.random() * lista.length)]; } while (i === corAtual); }
+    else i = lista[passoCiclo++ % lista.length];
+    enviarCor(i);
+  };
+  tick(); timer = setInterval(tick, velocidade);
+  $('btCiclo').textContent = 'PARAR';
+}
+function pararCiclo() { if (timer) clearInterval(timer); timer = null; $('btCiclo').textContent = 'CICLO'; }
+function mostrarVelo() { $('veloTxt').textContent = (velocidade / 1000).toLocaleString('pt-BR') + ' s'; }
+function mudarVelo(d) { // d = -1 mais rápido, +1 mais lento
+  let k = VELOS.findIndex(v => v >= velocidade); if (k < 0) k = VELOS.length - 1;
+  velocidade = VELOS[Math.max(0, Math.min(VELOS.length - 1, k + d))];
+  guardar('somcarro.velo', velocidade); mostrarVelo(); if (timer) iniciarCiclo();
+}
+function corVizinha(d) {
+  pararCiclo();
+  const k = CORES.findIndex(c => c.i === corAtual);
+  const n = CORES[(k + d + CORES.length) % CORES.length] || CORES[0];
+  enviarCor(n.i);
+}
+$('btCiclo').onclick = () => timer ? pararCiclo() : iniciarCiclo();
+$('corCima').onclick = () => mudarVelo(-1);
+$('corBaixo').onclick = () => mudarVelo(+1);
+$('corEsq').onclick = () => corVizinha(-1);
+$('corDir').onclick = () => corVizinha(+1);
+$('btAutoNativo').onclick = () => { pararCiclo(); enviar(new Uint8Array([0x0E, tipoLuz, 8])); $('corNome').textContent = 'Auto do rádio'; $('dpadCor').style.removeProperty('--corAtual'); };
+$('btAleatorio').onclick = () => { aleatorio = !aleatorio; guardar('somcarro.aleat', aleatorio); $('btAleatorio').classList.toggle('on', aleatorio); aviso(aleatorio ? 'Ordem aleatória' : 'Ordem fixa'); };
+$('btAleatorio').classList.toggle('on', aleatorio);
+montarCores(); mostrarVelo();
+
+// ===== Página 4: laboratório =====
 const TESTES = [
   ['Lista de músicas do pendrive (precisa do nome da música funcionando)', [
     ['0C02', 'Pedir lista de músicas?'],
@@ -567,27 +742,24 @@ const TESTES = [
 (function montarLab() {
   let n = 0;
   for (const [titulo, itens] of TESTES) {
-    const h = document.createElement('div');
-    h.innerHTML = `<b style="display:block;margin:12px 0 6px">${titulo}</b>`;
-    $('lab').append(h);
-    const g = document.createElement('div'); g.className = 'grid g3'; $('lab').append(g);
+    const h = document.createElement('p'); h.innerHTML = `<b>${titulo}</b>`; $('lab').append(h);
+    const g = document.createElement('div'); g.className = 'grade g2'; $('lab').append(g);
     for (const [cmd, desc] of itens) {
       const num = ++n, bt = document.createElement('button');
-      bt.style.textAlign = 'left'; bt.style.fontSize = '14px';
       bt.innerHTML = `<b>#${num}</b> ${desc}<br><small>${cmd.match(/../g).join(' ')}</small>`;
       bt.onclick = () => { log(`TESTE #${num}: ${desc}`); enviar(cmd); bt.classList.add('on'); };
       g.append(bt);
     }
   }
 })();
-// Varredura: grupos considerados seguros (fora deles ficam liga/desliga, fonte, AMS, gravar estação e zerar EQ)
+// Varredura: grupos considerados seguros (ficam de fora liga/desliga, fonte, AMS, gravar estação e zerar EQ)
 const GRUPOS = [
-  {g:0x03, de:0x0A, ate:0x1F, nome:'03 – faixas/pastas'},
   {g:0x06, de:0x03, ate:0x1F, nome:'06 – relógio/visor'},
+  {g:0x0C, de:0x01, ate:0x1F, nome:'0C – textos/visor'},
+  {g:0x03, de:0x0A, ate:0x1F, nome:'03 – faixas/pastas'},
   {g:0x05, de:0x02, ate:0x1F, nome:'05 – SEL/menu'},
   {g:0x09, de:0x02, ate:0x1F, nome:'09 – mudo e vizinhos'},
   {g:0x04, de:0x07, ate:0x1F, nome:'04 – volume/repetição'},
-  {g:0x0C, de:0x01, ate:0x1F, nome:'0C – textos/visor'},
   {g:0x0F, de:0x01, ate:0x1F, nome:'0F – grupo sem uso'},
   {g:0x10, de:0x01, ate:0x1F, nome:'10 – grupo sem uso'},
 ];
@@ -605,89 +777,21 @@ $('scanGrupo').onchange = () => { scanSub = null; $('scanCod').textContent = '�
 $('scanProx').onclick = () => { const x = grupoAtual(); scanSub = scanSub === null ? x.de : Math.min(x.ate, scanSub + 1); scanEnviar(); };
 $('scanVoltar').onclick = () => { const x = grupoAtual(); if (scanSub === null) return; scanSub = Math.max(x.de, scanSub - 1); scanEnviar(); };
 $('scanRepetir').onclick = () => { if (scanSub !== null) scanEnviar(); };
-// ===== Grave, agudo, balanço e fader: 0A <tipo> <valor>, valor 0–14 com 7 = centro =====
-const AJUSTES = [
-  {t:1, nome:'Grave', esq:'−', dir:'+'}, {t:2, nome:'Agudo', esq:'−', dir:'+'},
-  {t:3, nome:'Balanço', esq:'Esq.', dir:'Dir.'}, {t:4, nome:'Fader', esq:'Trás', dir:'Frente'},
-];
-const ajMax = {1:7, 2:7, 3:7, 4:7};
-for (const a of AJUSTES) {
-  const row = document.createElement('div'); row.className = 'row'; row.style.margin = '6px 0';
-  row.innerHTML = `<b style="width:72px">${a.nome}</b><small style="width:38px;text-align:right">${a.esq}</small>
-    <input type="range" id="aj${a.t}" min="-7" max="7" value="0" step="1">
-    <small style="width:44px">${a.dir}</small><b id="ajv${a.t}" style="width:34px;text-align:right">0</b>`;
-  $('ajustes').append(row);
-  const sl = row.querySelector('input');
-  let ultimo = null, espera = null;
-  const mandar = () => { const v = +sl.value; if (v === ultimo) return; ultimo = v; enviar(new Uint8Array([0x0A, a.t, v + ajMax[a.t]])); };
-  sl.oninput = () => { $('ajv' + a.t).textContent = (sl.value > 0 ? '+' : '') + sl.value;
-    if (!espera) espera = setTimeout(() => { espera = null; mandar(); }, 200); };
-  sl.onchange = () => { clearTimeout(espera); espera = null; mandar(); };
-}
-function mostrarAjuste(t, bruto, max) {
-  if (max) { ajMax[t] = max; const sl = $('aj' + t); sl.min = -max; sl.max = max; }
-  const v = bruto - ajMax[t]; $('aj' + t).value = v; $('ajv' + t).textContent = (v > 0 ? '+' : '') + v;
-}
-$('btZerarSom').onclick = () => { for (const a of AJUSTES) { mostrarAjuste(a.t, ajMax[a.t]); enviar(new Uint8Array([0x0A, a.t, ajMax[a.t]])); } };
-// ===== Equalizador e perfis =====
-let eqAtual = null;
-function escolherEq(n) {
-  eqAtual = n; enviar(new Uint8Array([0x0B, n]));
-  document.querySelectorAll('[data-eq]').forEach(x => x.classList.toggle('on', +x.dataset.eq === n));
-}
-document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => escolherEq(+b.dataset.eq));
-$('btLoud').onclick = () => enviar('0404');
-
-const CHAVE_PERFIS = 'somcarro.perfis';
-function lerPerfis() { try { return JSON.parse(localStorage.getItem(CHAVE_PERFIS)) || []; } catch { return []; } }
-function gravarPerfis(l) { try { localStorage.setItem(CHAVE_PERFIS, JSON.stringify(l)); return true; } catch { return false; } }
-function desenharPerfis() {
-  const l = lerPerfis(); $('perfis').innerHTML = '';
-  if (!l.length) { $('perfis').innerHTML = '<small>Nenhum perfil salvo ainda.</small>'; return; }
-  l.forEach((p, i) => {
-    const row = document.createElement('div'); row.className = 'row';
-    const nomes = ['Normal','Pop','Rock','Jazz','Clássico','Country'];
-    const resumo = `G ${p.aj[1]} · A ${p.aj[2]} · Bal ${p.aj[3]} · Fad ${p.aj[4]}` + (p.eq != null ? ' · ' + nomes[p.eq] : '');
-    const ap = document.createElement('button'); ap.style.flex = '1'; ap.style.textAlign = 'left';
-    ap.innerHTML = `<b>${p.nome.replace(/[<>&]/g, '')}</b><br><small>${resumo}</small>`;
-    ap.onclick = () => aplicarPerfil(p);
-    const del = document.createElement('button'); del.textContent = '🗑'; del.style.minWidth = '56px';
-    del.onclick = () => { if (confirm('Apagar o perfil "' + p.nome + '"?')) { const l2 = lerPerfis(); l2.splice(i, 1); gravarPerfis(l2); desenharPerfis(); } };
-    row.append(ap, del); $('perfis').append(row);
-  });
-}
-function aplicarPerfil(p) {
-  if (p.eq != null) escolherEq(p.eq);
-  for (const t of [1, 2, 3, 4]) { const v = p.aj[t]; mostrarAjuste(t, v + ajMax[t]); enviar(new Uint8Array([0x0A, t, v + ajMax[t]])); }
-  log('Perfil aplicado: ' + p.nome);
-}
-$('btSalvarPerfil').onclick = () => {
-  const nome = $('perfilNome').value.trim();
-  if (!nome) { alert('Dê um nome para o perfil.'); return; }
-  const aj = {}; for (const t of [1, 2, 3, 4]) aj[t] = +$('aj' + t).value;
-  const l = lerPerfis().filter(p => p.nome !== nome);
-  l.push({ nome, aj, eq: eqAtual });
-  if (!gravarPerfis(l)) { alert('Não consegui salvar neste navegador.'); return; }
-  $('perfilNome').value = ''; desenharPerfis();
-};
-desenharPerfis();
+$('btEnviar').onclick = () => enviar($('hexIn').value);
 $('btSync').onclick = () => enviar('0103');
+$('btTodos').onclick = () => conectar(true);
 $('btCopiar').onclick = async () => {
   const txt = $('log').textContent;
   try { await navigator.clipboard.writeText(txt); }
   catch { const t = document.createElement('textarea'); t.value = txt; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-  $('btCopiar').textContent = '✔ Copiado! Agora cole no chat com Ctrl + V';
+  $('btCopiar').textContent = '✔ Copiado! Agora cole no chat';
   setTimeout(() => $('btCopiar').textContent = '📋 Copiar registro (para mandar ao Claude)', 4000);
 };
-$('btCheio').onclick = async () => {
-  document.body.classList.add('cheio');
-  try { await document.documentElement.requestFullscreen?.(); } catch {}
-  try { await navigator.wakeLock?.request('screen'); } catch {}
-};
-$('sairCheio').onclick = () => { document.body.classList.remove('cheio'); document.fullscreenElement && document.exitFullscreen(); };
+
+// ===== Início =====
+$('btConectar').onclick = () => (dispositivo && dispositivo.gatt.connected) ? dispositivo.gatt.disconnect() : conectar(false);
 if (!navigator.bluetooth) $('semBT').hidden = false;
-montarCores();
-log('Pronto. Clique em Conectar com o rádio ligado e o CarLive fechado.');
+log('Pronto. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
