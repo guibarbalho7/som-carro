@@ -115,7 +115,26 @@
 <div class="card">
   <h2>Ajuste de som</h2>
   <div id="ajustes"></div>
-  <button id="btZerarSom" style="width:100%;margin-top:6px">Voltar tudo para 0</button>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px">
+    <button id="btZerarSom">Voltar tudo para 0</button>
+    <button id="btLoud">Loudness (liga/desliga)</button>
+  </div>
+  <h2 style="margin-top:14px">Equalizador</h2>
+  <div class="grid g3" id="eqs">
+    <button data-eq="0">Normal</button>
+    <button data-eq="1">Pop</button>
+    <button data-eq="2">Rock</button>
+    <button data-eq="3">Jazz</button>
+    <button data-eq="4">Clássico</button>
+    <button data-eq="5">Country</button>
+  </div>
+  <h2 style="margin-top:14px">Meus perfis</h2>
+  <div class="row">
+    <input type="text" id="perfilNome" placeholder="Nome do perfil (ex.: Estrada)" style="font-family:inherit">
+    <button id="btSalvarPerfil">Salvar</button>
+  </div>
+  <div id="perfis" class="grid" style="margin-top:10px"></div>
+  <small>O perfil guarda grave, agudo, balanço, fader e o equalizador escolhido. Fica salvo neste celular e neste navegador.</small>
 </div>
 
 <div class="card">
@@ -150,20 +169,10 @@
 </div>
 
 <div class="card">
-  <h2>Visor e ajustes do rádio</h2>
+  <h2>Visor</h2>
   <div class="grid g3">
     <button data-cmd="0601">🕒 Visor: relógio</button>
     <button id="btAcertarHora">Acertar hora pelo celular</button>
-    <button data-cmd="0404">Loudness</button>
-  </div>
-  <h2 style="margin-top:14px">Equalizador</h2>
-  <div class="grid g3">
-    <button data-cmd="0B00">Normal</button>
-    <button data-cmd="0B01">Pop</button>
-    <button data-cmd="0B02">Rock</button>
-    <button data-cmd="0B03">Jazz</button>
-    <button data-cmd="0B04">Clássico</button>
-    <button data-cmd="0B05">Country</button>
   </div>
 </div>
 
@@ -620,6 +629,48 @@ function mostrarAjuste(t, bruto, max) {
   const v = bruto - ajMax[t]; $('aj' + t).value = v; $('ajv' + t).textContent = (v > 0 ? '+' : '') + v;
 }
 $('btZerarSom').onclick = () => { for (const a of AJUSTES) { mostrarAjuste(a.t, ajMax[a.t]); enviar(new Uint8Array([0x0A, a.t, ajMax[a.t]])); } };
+// ===== Equalizador e perfis =====
+let eqAtual = null;
+function escolherEq(n) {
+  eqAtual = n; enviar(new Uint8Array([0x0B, n]));
+  document.querySelectorAll('[data-eq]').forEach(x => x.classList.toggle('on', +x.dataset.eq === n));
+}
+document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => escolherEq(+b.dataset.eq));
+$('btLoud').onclick = () => enviar('0404');
+
+const CHAVE_PERFIS = 'somcarro.perfis';
+function lerPerfis() { try { return JSON.parse(localStorage.getItem(CHAVE_PERFIS)) || []; } catch { return []; } }
+function gravarPerfis(l) { try { localStorage.setItem(CHAVE_PERFIS, JSON.stringify(l)); return true; } catch { return false; } }
+function desenharPerfis() {
+  const l = lerPerfis(); $('perfis').innerHTML = '';
+  if (!l.length) { $('perfis').innerHTML = '<small>Nenhum perfil salvo ainda.</small>'; return; }
+  l.forEach((p, i) => {
+    const row = document.createElement('div'); row.className = 'row';
+    const nomes = ['Normal','Pop','Rock','Jazz','Clássico','Country'];
+    const resumo = `G ${p.aj[1]} · A ${p.aj[2]} · Bal ${p.aj[3]} · Fad ${p.aj[4]}` + (p.eq != null ? ' · ' + nomes[p.eq] : '');
+    const ap = document.createElement('button'); ap.style.flex = '1'; ap.style.textAlign = 'left';
+    ap.innerHTML = `<b>${p.nome.replace(/[<>&]/g, '')}</b><br><small>${resumo}</small>`;
+    ap.onclick = () => aplicarPerfil(p);
+    const del = document.createElement('button'); del.textContent = '🗑'; del.style.minWidth = '56px';
+    del.onclick = () => { if (confirm('Apagar o perfil "' + p.nome + '"?')) { const l2 = lerPerfis(); l2.splice(i, 1); gravarPerfis(l2); desenharPerfis(); } };
+    row.append(ap, del); $('perfis').append(row);
+  });
+}
+function aplicarPerfil(p) {
+  if (p.eq != null) escolherEq(p.eq);
+  for (const t of [1, 2, 3, 4]) { const v = p.aj[t]; mostrarAjuste(t, v + ajMax[t]); enviar(new Uint8Array([0x0A, t, v + ajMax[t]])); }
+  log('Perfil aplicado: ' + p.nome);
+}
+$('btSalvarPerfil').onclick = () => {
+  const nome = $('perfilNome').value.trim();
+  if (!nome) { alert('Dê um nome para o perfil.'); return; }
+  const aj = {}; for (const t of [1, 2, 3, 4]) aj[t] = +$('aj' + t).value;
+  const l = lerPerfis().filter(p => p.nome !== nome);
+  l.push({ nome, aj, eq: eqAtual });
+  if (!gravarPerfis(l)) { alert('Não consegui salvar neste navegador.'); return; }
+  $('perfilNome').value = ''; desenharPerfis();
+};
+desenharPerfis();
 $('btSync').onclick = () => enviar('0103');
 $('btCopiar').onclick = async () => {
   const txt = $('log').textContent;
