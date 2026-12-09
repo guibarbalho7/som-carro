@@ -113,6 +113,12 @@
 </div>
 
 <div class="card">
+  <h2>Ajuste de som</h2>
+  <div id="ajustes"></div>
+  <button id="btZerarSom" style="width:100%;margin-top:6px">Voltar tudo para 0</button>
+</div>
+
+<div class="card">
   <h2>Fonte</h2>
   <div class="grid g4">
     <button data-cmd="0805" data-fonte="5">Bluetooth</button>
@@ -453,6 +459,7 @@ function tratar(b) {
     $('tAtual').textContent = mmss(pos); $('tTotal').textContent = mmss(dur);
     $('progresso').style.width = dur ? (100*pos/dur) + '%' : 0; return; }
   if (P('0D01')) { mostrarMusica((num(4,8)/100).toFixed(1) + ' MHz'); return; }
+  if (/^0A0[1-4]/.test(h) && h.length >= 6) { mostrarAjuste(b[1], b[2], b.length >= 4 ? b[3] : 0); return; }
   if (/^0E0[1-5]/.test(h)) { tipoLuz = b[1]; log(`(tipo de luz = ${tipoLuz})`); return; }
 }
 function utf16(hx) {
@@ -609,6 +616,30 @@ $('scanGrupo').onchange = () => { scanSub = null; $('scanCod').textContent = '�
 $('scanProx').onclick = () => { const x = grupoAtual(); scanSub = scanSub === null ? x.de : Math.min(x.ate, scanSub + 1); scanEnviar(); };
 $('scanVoltar').onclick = () => { const x = grupoAtual(); if (scanSub === null) return; scanSub = Math.max(x.de, scanSub - 1); scanEnviar(); };
 $('scanRepetir').onclick = () => { if (scanSub !== null) scanEnviar(); };
+// ===== Grave, agudo, balanço e fader: 0A <tipo> <valor>, valor 0–14 com 7 = centro =====
+const AJUSTES = [
+  {t:1, nome:'Grave', esq:'−', dir:'+'}, {t:2, nome:'Agudo', esq:'−', dir:'+'},
+  {t:3, nome:'Balanço', esq:'Esq.', dir:'Dir.'}, {t:4, nome:'Fader', esq:'Trás', dir:'Frente'},
+];
+const ajMax = {1:7, 2:7, 3:7, 4:7};
+for (const a of AJUSTES) {
+  const row = document.createElement('div'); row.className = 'row'; row.style.margin = '6px 0';
+  row.innerHTML = `<b style="width:72px">${a.nome}</b><small style="width:38px;text-align:right">${a.esq}</small>
+    <input type="range" id="aj${a.t}" min="-7" max="7" value="0" step="1">
+    <small style="width:44px">${a.dir}</small><b id="ajv${a.t}" style="width:34px;text-align:right">0</b>`;
+  $('ajustes').append(row);
+  const sl = row.querySelector('input');
+  let ultimo = null, espera = null;
+  const mandar = () => { const v = +sl.value; if (v === ultimo) return; ultimo = v; enviar(new Uint8Array([0x0A, a.t, v + ajMax[a.t]])); };
+  sl.oninput = () => { $('ajv' + a.t).textContent = (sl.value > 0 ? '+' : '') + sl.value;
+    if (!espera) espera = setTimeout(() => { espera = null; mandar(); }, 200); };
+  sl.onchange = () => { clearTimeout(espera); espera = null; mandar(); };
+}
+function mostrarAjuste(t, bruto, max) {
+  if (max) { ajMax[t] = max; const sl = $('aj' + t); sl.min = -max; sl.max = max; }
+  const v = bruto - ajMax[t]; $('aj' + t).value = v; $('ajv' + t).textContent = (v > 0 ? '+' : '') + v;
+}
+$('btZerarSom').onclick = () => { for (const a of AJUSTES) { mostrarAjuste(a.t, ajMax[a.t]); enviar(new Uint8Array([0x0A, a.t, ajMax[a.t]])); } };
 $('btSync').onclick = () => enviar('0103');
 $('btCopiar').onclick = async () => {
   const txt = $('log').textContent;
