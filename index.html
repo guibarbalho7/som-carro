@@ -83,6 +83,15 @@
   .centro3 { display: flex; flex-direction: column; align-items: center; gap: 14px; }
   .centro3 .redondo { width: 56px; height: 56px; }
 
+  /* janela do teclado */
+  .janela { position: fixed; inset: 0; background: rgba(10,11,20,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 30; }
+  .janela[hidden] { display: none; }
+  .janela .caixa { background: var(--painel); width: 100%; max-width: 460px; border-radius: 26px 26px 0 0;
+    padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); animation: sobe .2s ease; }
+  @keyframes sobe { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #tecVisor { text-align: center; font-size: 46px; font-weight: 800; margin: 8px 0 14px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  #tecTeclas button { font-size: 26px; padding: 16px 0; }
+
   /* barra de navegação */
   nav { position: fixed; left: 0; right: 0; bottom: 0; background: #1f2132; border-top: 1px solid #34374f;
     padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px); display: flex; justify-content: center; z-index: 10; }
@@ -142,21 +151,19 @@
 
       <div class="dpad-area">
         <div class="lado-dpad">
-          <button class="redondo" data-sem="TOOLS">TOOLS</button>
-          <button class="redondo" data-sem="Voltar" title="Voltar">
-            <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
-          </button>
+          <button class="redondo" id="btBass1" style="font-size:11px">BASS 1</button>
+          <button class="redondo" id="btBass3" style="font-size:11px">BASS 3</button>
         </div>
         <div class="dpad-wrap">
           <div class="dpad"></div>
-          <button class="seta cima" id="btCima" title="Próxima pasta (por enquanto +10 faixas)"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
-          <button class="seta baixo" id="btBaixo" title="Pasta anterior (por enquanto −10 faixas)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="seta cima" id="btCima" title="Próxima pasta"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="seta baixo" id="btBaixo" title="Pasta anterior"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
           <button class="seta esq" id="btEsq" title="Música anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
           <button class="seta dir" id="btDir" title="Próxima música"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button class="meio" data-sem="OK">OK</button>
+          <button class="meio" id="btOK" title="Aleatório liga/desliga">OK</button>
         </div>
         <div class="lado-dpad">
-          <button class="redondo" data-sem="INFO">INFO</button>
+          <button class="redondo" id="btBass2" style="font-size:11px">BASS 2</button>
           <button class="redondo" data-sem="EXIT">EXIT</button>
         </div>
       </div>
@@ -168,18 +175,18 @@
           <button id="volMenos" title="Diminuir volume">−</button>
         </div>
         <div class="centro3">
-          <button class="redondo" data-sem="MENU" style="font-size:12px">MENU</button>
+          <button class="redondo" id="btMenu" style="font-size:12px">MENU</button>
           <button class="redondo" id="btMute" title="Mudo">
             <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
           </button>
-          <button class="redondo" data-sem="Entrada" title="Entrada">
-            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M13 9l3 3-3 3"/></svg>
+          <button class="redondo" id="btVermAzul" title="Vermelho / azul">
+            <span id="vaBola" style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#ff3b3b 50%,#2f6bff 50%)"></span>
           </button>
         </div>
         <div class="pilula">
-          <button data-sem="CH +">+</button>
-          <b>CH</b>
-          <button data-sem="CH −">−</button>
+          <button id="fadMais" title="Fader para frente">+</button>
+          <b>FAD</b>
+          <button id="fadMenos" title="Fader para trás">−</button>
         </div>
       </div>
     </div>
@@ -303,6 +310,15 @@
       <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/><path d="M7 15h10"/></svg>Laboratório</button>
   </div>
 </nav>
+
+<div id="teclado" class="janela" hidden>
+  <div class="caixa">
+    <div class="linha"><b style="flex:1">Tocar música nº</b><button id="tecFechar" style="width:44px;height:44px">✕</button></div>
+    <div id="tecVisor">—</div>
+    <div class="grade g3" id="tecTeclas"></div>
+    <button id="tecTocar" style="width:100%;margin-top:12px;padding:16px;font-weight:700;background:linear-gradient(135deg,#ff6a3d,#ff3d8b)">▶ Tocar</button>
+  </div>
+</div>
 
 <div id="toast"></div>
 
@@ -561,9 +577,57 @@ $('btModo').onclick = () => {
 $('btPower').onclick = () => { enviar('0101'); aviso('Liga / desliga'); };
 $('btEsq').onclick = () => { enviar('030100'); aviso('⏮ Música anterior'); };
 $('btDir').onclick = () => { enviar('030200'); aviso('Próxima música ⏭'); };
-// O rádio não tem comando de pasta pelo Bluetooth; por enquanto ▲ ▼ pulam 10 faixas (teclas 6 e 5 do controle)
-$('btCima').onclick = () => { enviar('0206'); aviso('+10 faixas'); };
-$('btBaixo').onclick = () => { enviar('0205'); aviso('−10 faixas'); };
+// Pastas: no controle remoto é segurar a tecla 6 (+10) ou 5 (−10). Imitamos um toque longo:
+// início (00), espera 2 s, solta (02) — o mesmo padrão que o rádio usa para avançar dentro da música.
+function toqueLongo(tecla, texto) {
+  enviar(new Uint8Array([2, tecla, 0])); aviso(texto + '…');
+  setTimeout(() => enviar(new Uint8Array([2, tecla, 2])), 2000);
+}
+$('btCima').onclick = () => toqueLongo(6, 'Próxima pasta');
+$('btBaixo').onclick = () => toqueLongo(5, 'Pasta anterior');
+$('btOK').onclick = () => { enviar('0204'); aviso('Aleatório liga/desliga'); };
+
+// Presets BASS 1–3 (TR = agudo, BL = balanço, FD = fader; F = frente)
+const PRESETS = {
+  btBass1: { nome: 'BASS 1', agudo: 7, balanco: 0, fader: 4 },
+  btBass2: { nome: 'BASS 2', agudo: 7, balanco: 0, fader: 2 },
+  btBass3: { nome: 'BASS 3', agudo: 7, balanco: 0, fader: 1 },
+};
+function aplicarAjuste(t, v) { v = Math.max(-ajMax[t], Math.min(ajMax[t], v)); mostrarAjuste(t, v + ajMax[t]); enviar(new Uint8Array([0x0A, t, v + ajMax[t]])); }
+for (const [id, p] of Object.entries(PRESETS)) {
+  $(id).onclick = () => { aplicarAjuste(2, p.agudo); aplicarAjuste(3, p.balanco); aplicarAjuste(4, p.fader); aviso(p.nome); };
+}
+// FAD + / −: atalho do fader
+const textoFader = v => v === 0 ? 'Fader 0' : v > 0 ? 'Fader F' + v : 'Fader R' + (-v);
+function mudarFader(d) { const v = Math.max(-ajMax[4], Math.min(ajMax[4], +$('aj4').value + d)); aplicarAjuste(4, v); aviso(textoFader(v)); }
+repetirSegurando($('fadMais'), () => mudarFader(+1));
+repetirSegurando($('fadMenos'), () => mudarFader(-1));
+
+// Atalho vermelho ↔ azul
+let vaProx = 1;
+$('btVermAzul').onclick = () => { pararCiclo(); enviarCor(vaProx); aviso(vaProx === 1 ? 'Vermelho' : 'Azul'); vaProx = vaProx === 1 ? 3 : 1; };
+
+// MENU: teclado para escolher a música pelo número
+let tecNum = '';
+function tecMostrar() { $('tecVisor').textContent = tecNum || '—'; }
+['1','2','3','4','5','6','7','8','9','⌫','0','C'].forEach(k => {
+  const b = document.createElement('button'); b.textContent = k;
+  b.onclick = () => {
+    if (k === '⌫') tecNum = tecNum.slice(0, -1);
+    else if (k === 'C') tecNum = '';
+    else if (tecNum.length < 4) tecNum = (tecNum + k).replace(/^0+/, '');
+    tecMostrar();
+  };
+  $('tecTeclas').append(b);
+});
+$('btMenu').onclick = () => { tecNum = ''; tecMostrar(); $('teclado').hidden = false; };
+$('tecFechar').onclick = () => $('teclado').hidden = true;
+$('teclado').onclick = e => { if (e.target === $('teclado')) $('teclado').hidden = true; };
+$('tecTocar').onclick = () => {
+  const n = parseInt(tecNum, 10);
+  if (!(n > 0)) { aviso('Digite o número'); return; }
+  enviar(new Uint8Array([3, 5, n >> 8, n & 255])); aviso('Tocando faixa ' + n); $('teclado').hidden = true;
+};
 $('btMute').onclick = () => { enviar('0901'); aviso('Mudo'); };
 document.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => aviso(b.dataset.sem + ': sem função ainda'));
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => { enviar(b.dataset.cmd); aviso(b.textContent.trim()); });
