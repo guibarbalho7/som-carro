@@ -83,6 +83,13 @@
   .centro3 { display: flex; flex-direction: column; align-items: center; gap: 14px; }
   .centro3 .redondo { width: 56px; height: 56px; }
 
+  /* visor em tela cheia */
+  #visorCheio { position: fixed; inset: 0; z-index: 40; background: #0e0f19; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center; padding: 30px; gap: 18px; }
+  #visorCheio[hidden] { display: none; }
+  #visorFaixa { color: var(--azul); font-weight: 800; letter-spacing: .14em; font-size: 18px; }
+  #visorNome { font-size: clamp(38px, 11vw, 96px); font-weight: 900; line-height: 1.08; word-break: break-word; }
+
   /* janela do teclado */
   .janela { position: fixed; inset: 0; background: rgba(10,11,20,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 30; }
   .janela[hidden] { display: none; }
@@ -138,6 +145,11 @@
 
 <!-- ================= 1. CONTROLE ================= -->
 <section class="pagina ativa" id="pg-controle">
+  <button class="cartao" id="nowPlaying" style="width:100%;text-align:left;margin-top:0;display:block;padding:14px 16px">
+    <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--azul)">
+      <span id="npFaixa">TOCANDO AGORA</span><span style="color:var(--dim)">⤢</span></div>
+    <div id="npNome" style="font-size:20px;font-weight:800;margin-top:4px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+  </button>
   <div class="cartao" style="padding:22px 16px 26px">
     <div class="remoto">
       <button class="quad" id="btPower" title="Ligar/desligar">
@@ -253,7 +265,7 @@
 
 <!-- ================= 4. LABORATÓRIO ================= -->
 <section class="pagina" id="pg-lab">
-  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 12:20</span></p>
+  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 13:00</span></p>
   <div class="grade g2">
     <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
@@ -295,6 +307,12 @@
     <div class="grade g3" id="tecTeclas"></div>
     <button id="tecTocar" style="width:100%;margin-top:12px;padding:16px;font-weight:700;background:linear-gradient(135deg,#ff6a3d,#ff3d8b)">✔ Salvar</button>
   </div>
+</div>
+
+<div id="visorCheio" hidden>
+  <div id="visorFaixa"></div>
+  <div id="visorNome">—</div>
+  <small>Toque para fechar</small>
 </div>
 
 <div id="toast"></div>
@@ -417,6 +435,7 @@ async function abrirGatt() {
   setTimeout(() => enviar('0103'), 600); // o app original espera 1,5 s antes deste comando
   // receber mensagens e listar canais ficam em segundo plano, com tempo limite
   (async () => {
+    leitor();
     try { await comTempo(ativarRecebimento(), 8000, 'Ativar recebimento'); } catch (e) { log('Passo 4: ' + textoErro(e)); }
     try {
       const todos = await comTempo(dispositivo.gatt.getPrimaryServices(), 6000, 'Listar serviços');
@@ -459,17 +478,42 @@ let ignorarEventos = false;
 let escutados = new Set(), ultimoEvento = '', ultimoEventoT = 0, recebidos = 0;
 let leitura = null, ultimoLido = '', ultimoEnviado = '', modoLeitura = false;
 function aoReceber(ev) {
-  if (ignorarEventos) return; // durante as leituras do teste
   const alvo = ev && (ev.target || ev.currentTarget || ev.srcElement);
   let val = (alvo && alvo.value) || (ev && ev.value) || (carac && carac.value);
-  if (!val) { log('(evento sem dados)'); return; }
-  const v = val instanceof DataView ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength) : new Uint8Array(val.buffer || val);
-  const h = hex(v), agora = Date.now();
-  if (h === ultimoEvento && agora - ultimoEventoT < 40) return; // mesmo evento chegando por dois caminhos
-  ultimoEvento = h; ultimoEventoT = agora;
-  if (modoLeitura && (h === ultimoLido || h === ultimoEnviado)) return;
-  ultimoLido = h; recebidos++; tratar(v);
+  if (!val) return;
+  processar(val instanceof DataView ? new Uint8Array(val.buffer, val.byteOffset, val.byteLength) : new Uint8Array(val.buffer || val));
 }
+// Toda mensagem do rádio passa por aqui, venha por aviso (notificação) ou por leitura do canal.
+// Ignora repetições seguidas e o eco do nosso próprio último comando.
+let ultimoProcessado = '';
+function processar(v) {
+  const h = hex(v);
+  if (!h || h === ultimoProcessado) return;
+  ultimoProcessado = h;
+  if (h === ultimoEnviado) return;
+  recebidos++; tratar(v);
+}
+
+// ===== Leitor contínuo =====
+// Neste iPhone o rádio não "avisa" o navegador, mas deixa cada mensagem escrita no canal FFF1.
+// Lendo o canal sem parar (entre um comando e outro) pegamos o número da faixa e os pedaços do nome.
+let leitorAtivo = false;
+async function leitor() {
+  if (leitorAtivo || !carac || !carac.properties.read) return;
+  leitorAtivo = true; log('Leitor contínuo ligado.');
+  let falhas = 0;
+  while (carac && dispositivo && dispositivo.gatt.connected) {
+    if (document.visibilityState !== 'visible') { await espera(600); continue; }
+    fila = fila.then(async () => {
+      try { const v = await carac.readValue(); falhas = 0; processar(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); }
+      catch (e) { if (++falhas === 5) log('Leitor: ' + textoErro(e)); }
+    });
+    await fila;
+    if (falhas >= 5) await espera(800);
+  }
+  leitorAtivo = false; log('Leitor contínuo parado.');
+}
+
 function escutar(c) {
   if (!c || escutados.has(c)) return;
   escutados.add(c);
@@ -522,11 +566,7 @@ async function ativarRecebimento() {
   }
   try { escutar(await carac.startNotifications()); log('Passo 5: recebimento ativado na tentativa 2 ✔'); verificarRecebimento(); return; }
   catch (e) { log('Passo 5, tentativa 2 falhou: ' + textoErro(e)); }
-  if (carac.properties.read) { // modo reserva: ler de tempos em tempos
-    log('Passo 5: usando leitura periódica (modo reserva).');
-    modoLeitura = true;
-    leitura = setInterval(() => { fila = fila.then(async () => { try { if (carac) await carac.readValue(); } catch (e) {} }); }, 700);
-  } else log('Passo 5: o rádio não permite leitura. Por enquanto, a página só envia comandos.');
+  log('Passo 5: sem avisos do rádio; o leitor contínuo cuida disso.');
 }
 
 function aoDesconectar() {
@@ -563,7 +603,7 @@ function enviar(h) {
 function tratar(b) {
   const h = hex(b);
   if (capturando) capturados.push(h);
-  log('← ' + h);
+  if (!h.startsWith('0C01')) { log('← ' + h); fecharRodada(); }
   const P = p => h.startsWith(p);
   const num = (a, z) => parseInt(h.slice(a, z), 16);
   if (P('0800')) return;
@@ -575,12 +615,10 @@ function tratar(b) {
     $('vol').max = volMax; definirVolTela(v); return; }
   if (P('090101')) { $('btMute').classList.add('on'); return; }
   if (P('090100')) { $('btMute').classList.remove('on'); return; }
-  // nome da música: vários pacotes. Guardado para quando o visor voltar.
-  if (P('0C010000')) { bufNome += h.slice(8); ultimaMusica = utf16(bufNome); bufNome = ''; log('MÚSICA: ' + ultimaMusica); aviso('♪ ' + ultimaMusica); return; }
-  if (P('0C010001')) { bufNome += h.slice(8); return; }
-  if (P('0C010100')) { bufTitulo += h.slice(8); ultimaMusica = utf8(bufTitulo); bufTitulo = ''; log('TÍTULO: ' + ultimaMusica); aviso('♪ ' + ultimaMusica); return; }
-  if (P('0C010101')) { bufTitulo += h.slice(8); return; }
-  if (P('0305')) { bufNome = ''; return; }
+  // nome da música: chega em pedaços de 8 letras (0C 01 00 01 = continua, 0C 01 00 00 = último)
+  if (P('0C0100') && h.length > 8) { pedacoNome(h.slice(8), P('0C010000'), 16); return; }
+  if (P('0C0101') && h.length > 8) { pedacoNome(h.slice(8), P('0C010100'), 8); return; }
+  if (P('0305') && h.length >= 8) { novaFaixa(num(4, 8)); return; }
   if (/^0A0[1-4]/.test(h) && h.length >= 6) { mostrarAjuste(b[1], b[2], b.length >= 4 ? b[3] : 0); return; }
   if (/^0E0[1-5]/.test(h)) { tipoLuz = b[1]; log(`(tipo de luz = ${tipoLuz})`); return; }
 }
@@ -589,6 +627,75 @@ function utf16(hx) {
   return new TextDecoder('utf-16le').decode(by.slice(0, n)).replace(/\0/g, '').trim();
 }
 function utf8(hx) { return new TextDecoder('utf-8').decode(deHex(hx)).replace(/\0/g, '').trim(); }
+
+// ===== Nome da música: juntar os pedaços de várias leituras =====
+// Cada "rodada" é a sequência de pedaços que conseguimos ler de um envio do nome.
+// Como algumas leituras perdem pedaços, juntamos várias rodadas pela ordem em que os pedaços aparecem.
+let faixaAtual = null, rodadas = [], rodada = [], codNome = 16, pedidosExtras = 0, timerPedido = null;
+function decPedaco(hx, cod) {
+  const by = deHex(hx);
+  return (cod === 16 ? new TextDecoder('utf-16le').decode(by.length % 2 ? by.slice(0, -1) : by) : new TextDecoder('utf-8').decode(by)).replace(/\0/g, '');
+}
+function pedacoNome(payload, ultimo, cod) {
+  codNome = cod;
+  if (!rodada.length || rodada[rodada.length - 1].p !== payload) rodada.push({ p: payload, fim: ultimo });
+  if (ultimo) fecharRodada();
+}
+function fecharRodada() {
+  if (!rodada.length) return;
+  rodadas.push(rodada); rodada = [];
+  if (rodadas.length > 12) rodadas.shift();
+  montarNome();
+}
+function novaFaixa(n) {
+  if (n === faixaAtual) return;
+  faixaAtual = n; rodadas = []; rodada = []; pedidosExtras = 0;
+  $('npFaixa').textContent = 'FAIXA ' + n; $('npNome').textContent = '…'; $('visorFaixa').textContent = 'FAIXA ' + n;
+  log('Faixa ' + n);
+}
+function montarNome() {
+  // ordem: A vem antes de B se em alguma rodada A apareceu antes de B
+  const ids = [], pos = {}, antes = {}, vizinho = new Set();
+  let fim = null;
+  for (const r of rodadas) for (const c of r) if (!(c.p in pos)) { pos[c.p] = 1e9; ids.push(c.p); antes[c.p] = new Set(); }
+  for (const r of rodadas) r.forEach((c, i) => {
+    pos[c.p] = Math.min(pos[c.p], i);
+    if (c.fim) fim = c.p;
+    for (let j = i + 1; j < r.length; j++) antes[r[j].p].add(c.p);
+    if (i + 1 < r.length) vizinho.add(c.p + '>' + r[i + 1].p);
+  });
+  const ordem = [], feitos = new Set();
+  while (ordem.length < ids.length) {
+    const prontos = ids.filter(x => !feitos.has(x) && [...antes[x]].every(y => feitos.has(y) || y === x));
+    const lista = prontos.length ? prontos : ids.filter(x => !feitos.has(x));
+    lista.sort((a, b) => (a === fim) - (b === fim) || pos[a] - pos[b]);
+    ordem.push(lista[0]); feitos.add(lista[0]);
+  }
+  // onde dois pedaços seguidos nunca foram vistos lado a lado, pode faltar um pedaço: marca com "…"
+  let txt = '', falta = false;
+  ordem.forEach((p, i) => {
+    if (i > 0 && !vizinho.has(ordem[i - 1] + '>' + p)) { txt += '…'; falta = true; }
+    txt += decPedaco(p, codNome);
+  });
+  if (!fim) { txt += '…'; falta = true; }
+  // só confiamos que está completo quando duas leituras inteiras bateram exatamente com a ordem montada
+  const alvo = ordem.join('|');
+  const iguais = rodadas.filter(r => r.map(c => c.p).join('|') === alvo).length;
+  if (iguais < 2) falta = true;
+  mostrarNome(txt, falta);
+  // ainda faltando? pede o estado de novo ao rádio (até 6 vezes por música)
+  if (falta && pedidosExtras < 6 && !timerPedido) {
+    timerPedido = setTimeout(() => { timerPedido = null; pedidosExtras++; enviar('0103'); }, 1200);
+  }
+}
+function mostrarNome(txt, incompleto) {
+  const limpo = txt.replace(/\.(mp3|wma|wav|flac|m4a|aac|ogg)$/i, '').trim();
+  ultimaMusica = limpo;
+  $('npNome').textContent = limpo || '…';
+  $('npNome').style.opacity = incompleto ? .75 : 1;
+  $('visorNome').textContent = limpo || '…';
+  log('NOME: ' + txt + (incompleto ? '  (incompleto)' : '  ✔'));
+}
 
 // ===== Página 1: controle =====
 function mostrarModo(n) {
@@ -837,42 +944,15 @@ $('btTesteNome').onclick = async () => {
   const res = $('testeNomeRes');
   if (!carac) { res.innerHTML = '❌ Conecte o rádio primeiro.'; return; }
   $('btTesteNome').disabled = true;
-  res.innerHTML = '⏳ Parte 1 de 2: escutando o rádio…';
+  res.innerHTML = '⏳ Passando para a próxima música e juntando o nome…';
   log('=== TESTE DO NOME DA MÚSICA ===');
-  // Parte 1: o rádio avisa sozinho? (notificações)
-  capturados = []; capturando = true;
-  enviar('0103'); await espera(1500);
-  enviar('030200'); await espera(4500);
-  capturando = false;
-  const avisos = capturados.slice();
-  const nome1 = decodificarNome(avisos);
-  // Parte 2: ler o canal várias vezes seguidas, sem mandar comandos
-  res.innerHTML = '⏳ Parte 2 de 2: lendo o canal do rádio…';
-  const lidos = [];
-  if (carac.properties.read) {
-    ignorarEventos = true;
-    enviar('030200'); await fila; await espera(150);
-    const fim = Date.now() + 4500;
-    while (Date.now() < fim && carac) {
-      try { const v = await carac.readValue(); const h = hex(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); if (h && h !== lidos[lidos.length - 1]) lidos.push(h); }
-      catch (e) { log('Leitura: ' + textoErro(e)); break; }
-      await espera(60);
-    }
-    ignorarEventos = false;
-  }
-  const nome2 = decodificarNome(lidos);
-  lidos.forEach(h => log('LIDO: ' + h));
-  const nome = nome1 || nome2;
-  const deRadio = lidos.filter(h => h !== '030200');
-  let txt = '';
-  txt += `<b>Mensagens que o rádio mandou sozinho:</b> ${avisos.length}${avisos.length ? ' ✔' : ' ✘'}<br>`;
-  txt += `<b>Valores diferentes lidos no canal:</b> ${deRadio.length}${deRadio.length ? ' (' + deRadio.slice(0, 6).join(', ') + (deRadio.length > 6 ? '…' : '') + ')' : ''}<br>`;
-  if (nome) txt += `<div style="margin-top:10px;font-size:22px;font-weight:800">🎵 ${nome.replace(/[<>&]/g, '')}</div><small>Achei o nome! Me mande o registro para eu ligar isso no visor.</small>`;
-  else if (avisos.length) txt += '<br>⚠️ O rádio mandou mensagens, mas nenhuma com o nome. Me mande o registro.';
-  else if (deRadio.length) txt += '<br>⚠️ O rádio não manda mensagens sozinho, mas o canal muda de valor. Me mande o registro.';
-  else txt += '<br>❌ Nada chegou do rádio. Este navegador não está recebendo o que o rádio envia.';
-  res.innerHTML = txt;
-  log(`Resultado: avisos=${avisos.length}, lidos=${deRadio.length}, nome="${nome}"`);
+  const r0 = recebidos;
+  leitor(); enviar('030200');
+  await espera(9000);
+  const chegou = recebidos - r0;
+  res.innerHTML = `<b>Mensagens lidas do rádio:</b> ${chegou}<br>` + (ultimaMusica
+    ? `<div style="margin-top:10px;font-size:22px;font-weight:800">🎵 ${ultimaMusica.replace(/[<>&]/g, '')}</div><small>${$('npFaixa').textContent}${$('npNome').style.opacity < 1 ? ' · ainda incompleto (… = pedaço faltando)' : ' · completo ✔'}</small>`
+    : '<br>❌ O nome não chegou. Me mande o registro.');
   $('btTesteNome').disabled = false;
 };
 
@@ -915,6 +995,9 @@ document.addEventListener('pointerdown', manterAcesa, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') manterAcesa(); });
 manterAcesa();
 
+$('nowPlaying').onclick = () => { $('visorFaixa').textContent = $('npFaixa').textContent; $('visorNome').textContent = ultimaMusica || '—'; $('visorCheio').hidden = false; };
+$('visorCheio').onclick = () => $('visorCheio').hidden = true;
+
 // ===== Início =====
 $('btConectar').onclick = () => {
   if (dispositivo && dispositivo.gatt.connected) { desconexaoManual = true; clearTimeout(timerReconexao); dispositivo.gatt.disconnect(); return; }
@@ -924,7 +1007,7 @@ $('btConectar').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dispositivo && !dispositivo.gatt.connected) { tentativas = 0; reconectar(); } });
 conectarSozinho();
 if (!navigator.bluetooth) $('semBT').hidden = false;
-log('Versão 10/12 12:20. Toque em Conectar com o rádio ligado e o CarLive fechado.');
+log('Versão 10/12 13:00. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
