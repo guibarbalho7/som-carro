@@ -254,11 +254,18 @@
 
 <!-- ================= 4. LABORATÓRIO ================= -->
 <section class="pagina" id="pg-lab">
-  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 11:45</span></p>
+  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 12:00</span></p>
   <div class="grade g2">
     <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
   </div>
+  <h2>Teste do nome da música</h2>
+  <div class="cartao">
+    <small>Com o rádio <b>conectado</b> e tocando o <b>pendrive</b>, toque em "Testar". O app vai pedir o estado ao rádio, passar para a próxima música e escutar o que o rádio responde por uns 10 segundos.</small>
+    <button id="btTesteNome" style="width:100%;margin-top:12px;padding:16px;font-weight:700;background:linear-gradient(135deg,#ff6a3d,#ff3d8b)">▶ Testar nome da música</button>
+    <div id="testeNomeRes" style="margin-top:12px;font-size:15px;line-height:1.5"></div>
+  </div>
+
   <h2>Caçador de pasta</h2>
   <div class="cartao">
     <small><b>Antes:</b> rádio no <b>pendrive</b>, tocando, com pelo menos 2 pastas. Fique olhando o visor. O app vai mandando um candidato a cada 3 segundos. <b>Quando a pasta mudar</b> (o número/nome da pasta no visor, ou a música pular para outra pasta), toque no botão verde.</small>
@@ -481,9 +488,11 @@ async function conectarSozinho() {
 }
 
 // Escuta as mensagens do rádio. Navegadores diferentes (Edge, Bluefy) entregam o valor de jeitos diferentes.
+let ignorarEventos = false;
 let escutados = new Set(), ultimoEvento = '', ultimoEventoT = 0, recebidos = 0;
 let leitura = null, ultimoLido = '', ultimoEnviado = '', modoLeitura = false;
 function aoReceber(ev) {
+  if (ignorarEventos) return; // durante as leituras do teste
   const alvo = ev && (ev.target || ev.currentTarget || ev.srcElement);
   let val = (alvo && alvo.value) || (ev && ev.value) || (carac && carac.value);
   if (!val) { log('(evento sem dados)'); return; }
@@ -586,6 +595,7 @@ function enviar(h) {
 // ===== Mensagens do rádio =====
 function tratar(b) {
   const h = hex(b);
+  if (capturando) capturados.push(h);
   log('← ' + h);
   const P = p => h.startsWith(p);
   const num = (a, z) => parseInt(h.slice(a, z), 16);
@@ -843,6 +853,62 @@ montarCores(); mostrarVelo();
 
 // ===== Página 4: laboratório =====
 
+// ===== Teste do nome da música =====
+let capturando = false, capturados = [];
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function decodificarNome(lista) { // junta pedaços 0C01 0001 … 0C01 0000 (UTF-16) ou 0C01 01xx (UTF-8)
+  let b16 = '', b8 = '', achado = '';
+  for (const h of lista) {
+    if (h.startsWith('0C010001')) b16 += h.slice(8);
+    else if (h.startsWith('0C010000')) { b16 += h.slice(8); achado = utf16(b16) || achado; b16 = ''; }
+    else if (h.startsWith('0C010101')) b8 += h.slice(8);
+    else if (h.startsWith('0C010100')) { b8 += h.slice(8); achado = utf8(b8) || achado; b8 = ''; }
+  }
+  return achado || (b16 ? utf16(b16) + ' (incompleto)' : b8 ? utf8(b8) + ' (incompleto)' : '');
+}
+$('btTesteNome').onclick = async () => {
+  const res = $('testeNomeRes');
+  if (!carac) { res.innerHTML = '❌ Conecte o rádio primeiro.'; return; }
+  $('btTesteNome').disabled = true;
+  res.innerHTML = '⏳ Parte 1 de 2: escutando o rádio…';
+  log('=== TESTE DO NOME DA MÚSICA ===');
+  // Parte 1: o rádio avisa sozinho? (notificações)
+  capturados = []; capturando = true;
+  enviar('0103'); await espera(1500);
+  enviar('030200'); await espera(4500);
+  capturando = false;
+  const avisos = capturados.slice();
+  const nome1 = decodificarNome(avisos);
+  // Parte 2: ler o canal várias vezes seguidas, sem mandar comandos
+  res.innerHTML = '⏳ Parte 2 de 2: lendo o canal do rádio…';
+  const lidos = [];
+  if (carac.properties.read) {
+    ignorarEventos = true;
+    enviar('030200'); await fila; await espera(150);
+    const fim = Date.now() + 4500;
+    while (Date.now() < fim && carac) {
+      try { const v = await carac.readValue(); const h = hex(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); if (h && h !== lidos[lidos.length - 1]) lidos.push(h); }
+      catch (e) { log('Leitura: ' + textoErro(e)); break; }
+      await espera(60);
+    }
+    ignorarEventos = false;
+  }
+  const nome2 = decodificarNome(lidos);
+  lidos.forEach(h => log('LIDO: ' + h));
+  const nome = nome1 || nome2;
+  const deRadio = lidos.filter(h => h !== '030200');
+  let txt = '';
+  txt += `<b>Mensagens que o rádio mandou sozinho:</b> ${avisos.length}${avisos.length ? ' ✔' : ' ✘'}<br>`;
+  txt += `<b>Valores diferentes lidos no canal:</b> ${deRadio.length}${deRadio.length ? ' (' + deRadio.slice(0, 6).join(', ') + (deRadio.length > 6 ? '…' : '') + ')' : ''}<br>`;
+  if (nome) txt += `<div style="margin-top:10px;font-size:22px;font-weight:800">🎵 ${nome.replace(/[<>&]/g, '')}</div><small>Achei o nome! Me mande o registro para eu ligar isso no visor.</small>`;
+  else if (avisos.length) txt += '<br>⚠️ O rádio mandou mensagens, mas nenhuma com o nome. Me mande o registro.';
+  else if (deRadio.length) txt += '<br>⚠️ O rádio não manda mensagens sozinho, mas o canal muda de valor. Me mande o registro.';
+  else txt += '<br>❌ Nada chegou do rádio. Este navegador não está recebendo o que o rádio envia.';
+  res.innerHTML = txt;
+  log(`Resultado: avisos=${avisos.length}, lidos=${deRadio.length}, nome="${nome}"`);
+  $('btTesteNome').disabled = false;
+};
+
 // ===== Caçador de pasta =====
 const h2 = n => n.toString(16).padStart(2, '0').toUpperCase();
 // Candidatos ainda não testados para DIR−/DIR+ (teclas do controle e botões 5/6 segurados no aparelho)
@@ -994,7 +1060,7 @@ $('btConectar').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dispositivo && !dispositivo.gatt.connected) { tentativas = 0; reconectar(); } });
 conectarSozinho();
 if (!navigator.bluetooth) $('semBT').hidden = false;
-log('Versão 10/12 11:45. Toque em Conectar com o rádio ligado e o CarLive fechado.');
+log('Versão 10/12 12:00. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
