@@ -147,8 +147,10 @@
 <section class="pagina ativa" id="pg-controle">
   <button class="cartao" id="nowPlaying" style="width:100%;text-align:left;margin-top:0;display:block;padding:14px 16px">
     <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--azul)">
-      <span id="npFaixa">TOCANDO AGORA</span><span style="color:var(--dim)">⤢</span></div>
+      <span id="npFaixa">TOCANDO AGORA</span><span><span id="npModo" style="color:var(--dim);margin-right:8px"></span><span id="npTempo" style="color:var(--dim)"></span> <span style="color:var(--dim)">⤢</span></span></div>
     <div id="npNome" style="font-size:20px;font-weight:800;margin-top:4px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+    <div id="npExtra" hidden style="font-size:13px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+    <div style="height:3px;background:var(--botao);border-radius:3px;margin-top:10px;overflow:hidden"><div id="npBarra" style="height:100%;width:0;background:var(--azul);transition:width .5s"></div></div>
   </button>
   <div class="cartao" style="padding:22px 16px 26px">
     <div class="remoto">
@@ -265,7 +267,7 @@
 
 <!-- ================= 4. LABORATÓRIO ================= -->
 <section class="pagina" id="pg-lab">
-  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 13:00</span></p>
+  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 13:20</span></p>
   <div class="grade g2">
     <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
@@ -275,6 +277,13 @@
     <small>Com o rádio <b>conectado</b> e tocando o <b>pendrive</b>, toque em "Testar". O app vai pedir o estado ao rádio, passar para a próxima música e escutar o que o rádio responde por uns 10 segundos.</small>
     <button id="btTesteNome" style="width:100%;margin-top:12px;padding:16px;font-weight:700;background:linear-gradient(135deg,#ff6a3d,#ff3d8b)">▶ Testar nome da música</button>
     <div id="testeNomeRes" style="margin-top:12px;font-size:15px;line-height:1.5"></div>
+  </div>
+
+  <h2>Explorar mensagens do rádio</h2>
+  <div class="cartao">
+    <small>Toque em "Explorar" e, durante 40 segundos, use o rádio normalmente: troque de música, pause, mude o volume. O app anota <b>todos os tipos de mensagem</b> que o rádio mandar, para descobrirmos que informações ele envia.</small>
+    <button id="btExplorar" style="width:100%;margin-top:12px;padding:14px;font-weight:700">📡 Explorar (40 s)</button>
+    <div id="explorarRes" style="margin-top:12px;font-size:13px;line-height:1.5"></div>
   </div>
 
   <h2>Enviar código</h2>
@@ -312,6 +321,9 @@
 <div id="visorCheio" hidden>
   <div id="visorFaixa"></div>
   <div id="visorNome">—</div>
+  <div id="visorExtra" style="font-size:clamp(18px,5vw,34px);color:var(--dim);font-weight:600"></div>
+  <div style="width:min(80vw,700px);height:6px;background:#2a2c40;border-radius:6px;overflow:hidden"><div id="visorBarra" style="height:100%;width:0;background:var(--azul);transition:width .5s"></div></div>
+  <div id="visorTempo" style="font-size:22px;color:var(--dim);font-variant-numeric:tabular-nums"></div>
   <small>Toque para fechar</small>
 </div>
 
@@ -603,7 +615,8 @@ function enviar(h) {
 function tratar(b) {
   const h = hex(b);
   if (capturando) capturados.push(h);
-  if (!h.startsWith('0C01')) { log('← ' + h); fecharRodada(); }
+  if (explorando) anotarExplorar(h);
+  if (!h.startsWith('0C01')) { if (!h.startsWith('0405')) log('← ' + h); fecharRodadas(); }
   const P = p => h.startsWith(p);
   const num = (a, z) => parseInt(h.slice(a, z), 16);
   if (P('0800')) return;
@@ -615,9 +628,11 @@ function tratar(b) {
     $('vol').max = volMax; definirVolTela(v); return; }
   if (P('090101')) { $('btMute').classList.add('on'); return; }
   if (P('090100')) { $('btMute').classList.remove('on'); return; }
-  // nome da música: chega em pedaços de 8 letras (0C 01 00 01 = continua, 0C 01 00 00 = último)
-  if (P('0C0100') && h.length > 8) { pedacoNome(h.slice(8), P('0C010000'), 16); return; }
-  if (P('0C0101') && h.length > 8) { pedacoNome(h.slice(8), P('0C010100'), 8); return; }
+  // textos da música, em pedaços: 0C 01 <campo> 01 = continua, 0C 01 <campo> 00 = último pedaço
+  // campo 00 = nome do arquivo, 01 = título, 02 = artista, 03 = álbum
+  if (P('0C01') && h.length > 8) { const campo = b[2]; if (campo <= 3) { pedaco(campo, h.slice(8), b[3] === 0); return; } }
+  if (P('0405') && h.length >= 12) { mostrarTempo(num(4, 8), num(8, 12)); return; }
+  if (P('0406') && h.length >= 6) { mostrarModoRep(b[2]); return; }
   if (P('0305') && h.length >= 8) { novaFaixa(num(4, 8)); return; }
   if (/^0A0[1-4]/.test(h) && h.length >= 6) { mostrarAjuste(b[1], b[2], b.length >= 4 ? b[3] : 0); return; }
   if (/^0E0[1-5]/.test(h)) { tipoLuz = b[1]; log(`(tipo de luz = ${tipoLuz})`); return; }
@@ -628,37 +643,46 @@ function utf16(hx) {
 }
 function utf8(hx) { return new TextDecoder('utf-8').decode(deHex(hx)).replace(/\0/g, '').trim(); }
 
-// ===== Nome da música: juntar os pedaços de várias leituras =====
-// Cada "rodada" é a sequência de pedaços que conseguimos ler de um envio do nome.
-// Como algumas leituras perdem pedaços, juntamos várias rodadas pela ordem em que os pedaços aparecem.
-let faixaAtual = null, rodadas = [], rodada = [], codNome = 16, pedidosExtras = 0, timerPedido = null;
-function decPedaco(hx, cod) {
+// ===== Textos da música: juntar os pedaços de várias leituras =====
+// Cada "rodada" é a sequência de pedaços que conseguimos ler de um envio. Algumas leituras perdem
+// pedaços, então juntamos várias rodadas pela ordem em que os pedaços aparecem.
+const CAMPOS = ['Arquivo', 'Título', 'Artista', 'Álbum'];
+let faixaAtual = null, pedidosExtras = 0, timerPedido = null;
+const textos = [0, 1, 2, 3].map(() => ({ rodadas: [], rodada: [], valor: '', completo: false }));
+function decodificar(hx) {
   const by = deHex(hx);
-  return (cod === 16 ? new TextDecoder('utf-16le').decode(by.length % 2 ? by.slice(0, -1) : by) : new TextDecoder('utf-8').decode(by)).replace(/\0/g, '');
+  // texto em UTF-16 tem um zero a cada dois bytes (para letras comuns); senão, é UTF-8
+  let zeros = 0; for (let i = 1; i < by.length; i += 2) if (by[i] === 0) zeros++;
+  const ehU16 = by.length >= 2 && zeros >= Math.floor(by.length / 2) * 0.6;
+  return (ehU16 ? new TextDecoder('utf-16le').decode(by.length % 2 ? by.slice(0, -1) : by) : new TextDecoder('utf-8').decode(by)).replace(/\0/g, '');
 }
-function pedacoNome(payload, ultimo, cod) {
-  codNome = cod;
-  if (!rodada.length || rodada[rodada.length - 1].p !== payload) rodada.push({ p: payload, fim: ultimo });
-  if (ultimo) fecharRodada();
+function pedaco(campo, payload, ultimo) {
+  const t = textos[campo];
+  if (!t.rodada.length || t.rodada[t.rodada.length - 1].p !== payload) t.rodada.push({ p: payload, fim: ultimo });
+  if (ultimo) fecharRodada(campo);
 }
-function fecharRodada() {
-  if (!rodada.length) return;
-  rodadas.push(rodada); rodada = [];
-  if (rodadas.length > 12) rodadas.shift();
-  montarNome();
+function fecharRodadas() { for (let c = 0; c < 4; c++) fecharRodada(c); }
+function fecharRodada(campo) {
+  const t = textos[campo];
+  if (!t.rodada.length) return;
+  t.rodadas.push(t.rodada); t.rodada = [];
+  if (t.rodadas.length > 12) t.rodadas.shift();
+  montar(campo);
 }
 function novaFaixa(n) {
   if (n === faixaAtual) return;
-  faixaAtual = n; rodadas = []; rodada = []; pedidosExtras = 0;
-  $('npFaixa').textContent = 'FAIXA ' + n; $('npNome').textContent = '…'; $('visorFaixa').textContent = 'FAIXA ' + n;
+  faixaAtual = n; pedidosExtras = 0;
+  textos.forEach(t => { t.rodadas = []; t.rodada = []; t.valor = ''; t.completo = false; });
+  $('npFaixa').textContent = 'FAIXA ' + n; $('visorFaixa').textContent = 'FAIXA ' + n;
+  mostrarTempo(0, 0); atualizarVisor();
   log('Faixa ' + n);
 }
-function montarNome() {
-  // ordem: A vem antes de B se em alguma rodada A apareceu antes de B
+function montar(campo) {
+  const t = textos[campo];
   const ids = [], pos = {}, antes = {}, vizinho = new Set();
   let fim = null;
-  for (const r of rodadas) for (const c of r) if (!(c.p in pos)) { pos[c.p] = 1e9; ids.push(c.p); antes[c.p] = new Set(); }
-  for (const r of rodadas) r.forEach((c, i) => {
+  for (const r of t.rodadas) for (const c of r) if (!(c.p in pos)) { pos[c.p] = 1e9; ids.push(c.p); antes[c.p] = new Set(); }
+  for (const r of t.rodadas) r.forEach((c, i) => {
     pos[c.p] = Math.min(pos[c.p], i);
     if (c.fim) fim = c.p;
     for (let j = i + 1; j < r.length; j++) antes[r[j].p].add(c.p);
@@ -671,30 +695,45 @@ function montarNome() {
     lista.sort((a, b) => (a === fim) - (b === fim) || pos[a] - pos[b]);
     ordem.push(lista[0]); feitos.add(lista[0]);
   }
-  // onde dois pedaços seguidos nunca foram vistos lado a lado, pode faltar um pedaço: marca com "…"
   let txt = '', falta = false;
   ordem.forEach((p, i) => {
     if (i > 0 && !vizinho.has(ordem[i - 1] + '>' + p)) { txt += '…'; falta = true; }
-    txt += decPedaco(p, codNome);
+    txt += decodificar(p);
   });
   if (!fim) { txt += '…'; falta = true; }
-  // só confiamos que está completo quando duas leituras inteiras bateram exatamente com a ordem montada
+  // só confiamos que está completo quando duas leituras inteiras bateram com a ordem montada
   const alvo = ordem.join('|');
-  const iguais = rodadas.filter(r => r.map(c => c.p).join('|') === alvo).length;
-  if (iguais < 2) falta = true;
-  mostrarNome(txt, falta);
-  // ainda faltando? pede o estado de novo ao rádio (até 6 vezes por música)
+  if (t.rodadas.filter(r => r.map(c => c.p).join('|') === alvo).length < 2) falta = true;
+  t.valor = txt.trim(); t.completo = !falta;
+  log(`${CAMPOS[campo].toUpperCase()}: ${t.valor}${falta ? '  (incompleto)' : '  ✔'}`);
+  atualizarVisor();
   if (falta && pedidosExtras < 6 && !timerPedido) {
     timerPedido = setTimeout(() => { timerPedido = null; pedidosExtras++; enviar('0103'); }, 1200);
   }
 }
-function mostrarNome(txt, incompleto) {
-  const limpo = txt.replace(/\.(mp3|wma|wav|flac|m4a|aac|ogg)$/i, '').trim();
-  ultimaMusica = limpo;
-  $('npNome').textContent = limpo || '…';
-  $('npNome').style.opacity = incompleto ? .75 : 1;
-  $('visorNome').textContent = limpo || '…';
-  log('NOME: ' + txt + (incompleto ? '  (incompleto)' : '  ✔'));
+const semExtensao = x => x.replace(/\.(mp3|wma|wav|flac|m4a|aac|ogg)$/i, '').trim();
+function atualizarVisor() {
+  const [arq, tit, art, alb] = textos;
+  const principal = tit.valor ? tit : arq;            // título das informações do MP3; se não tiver, o nome do arquivo
+  const nome = semExtensao(principal.valor);
+  ultimaMusica = nome;
+  $('npNome').textContent = nome || '—';
+  $('npNome').style.opacity = principal.valor && !principal.completo ? .75 : 1;
+  const extra = [art.valor, alb.valor].filter(Boolean).join(' · ');
+  $('npExtra').textContent = extra; $('npExtra').hidden = !extra;
+  $('visorNome').textContent = nome || '—';
+  $('visorExtra').textContent = extra;
+}
+function mmss(sg) { return Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'); }
+function mostrarTempo(pos, dur) {
+  const t = dur ? `${mmss(pos)} / ${mmss(dur)}` : '';
+  $('npTempo').textContent = t; $('visorTempo').textContent = t;
+  const pct = dur ? Math.min(100, pos / dur * 100) + '%' : '0';
+  $('npBarra').style.width = pct; $('visorBarra').style.width = pct;
+}
+function mostrarModoRep(m) {
+  const nomes = { 0: 'Repetir todas', 1: 'Introdução', 2: 'Repetir uma', 3: 'Aleatório' };
+  $('npModo').textContent = nomes[m] || ''; log('Modo de reprodução: ' + (nomes[m] || m));
 }
 
 // ===== Página 1: controle =====
@@ -950,10 +989,45 @@ $('btTesteNome').onclick = async () => {
   leitor(); enviar('030200');
   await espera(9000);
   const chegou = recebidos - r0;
-  res.innerHTML = `<b>Mensagens lidas do rádio:</b> ${chegou}<br>` + (ultimaMusica
+  res.innerHTML = `<b>Mensagens lidas do rádio:</b> ${chegou}<br>` + textos.map((t, i) => t.valor ? `<b>${CAMPOS[i]}:</b> ${t.valor.replace(/[<>&]/g, '')} ${t.completo ? '✔' : '(incompleto)'}<br>` : '').join('') + (ultimaMusica
     ? `<div style="margin-top:10px;font-size:22px;font-weight:800">🎵 ${ultimaMusica.replace(/[<>&]/g, '')}</div><small>${$('npFaixa').textContent}${$('npNome').style.opacity < 1 ? ' · ainda incompleto (… = pedaço faltando)' : ' · completo ✔'}</small>`
     : '<br>❌ O nome não chegou. Me mande o registro.');
   $('btTesteNome').disabled = false;
+};
+
+// ===== Explorador de mensagens =====
+let explorando = false, explorados = {};
+const SIGNIF = { '0305': 'Número da faixa', '0405': 'Tempo tocado / duração', '0406': 'Modo repetir/aleatório', '0401': 'Estado da música',
+  '0403': 'Volume', '0102': 'Play/pausa', '0C0100': 'Nome do arquivo', '0C0101': 'Título', '0C0102': 'Artista', '0C0103': 'Álbum',
+  '0C0200': 'Lista de músicas', '08': 'Fonte', '0E': 'Cor', '0A': 'Grave/agudo/balanço/fader', '0B': 'Equalizador', '0901': 'Mudo',
+  '0D01': 'Frequência FM', '0F01': 'Verificação', 'F0': 'Versão do rádio' };
+function chaveMsg(h) {
+  if (h.startsWith('0C')) return h.slice(0, 6);
+  return h.slice(0, 4);
+}
+function anotarExplorar(h) {
+  const k = chaveMsg(h);
+  const e = explorados[k] || (explorados[k] = { n: 0, ex: [] });
+  e.n++; if (e.ex.length < 3 && !e.ex.includes(h)) e.ex.push(h);
+}
+$('btExplorar').onclick = async () => {
+  if (!carac) { $('explorarRes').innerHTML = '❌ Conecte o rádio primeiro.'; return; }
+  $('btExplorar').disabled = true; explorados = {}; explorando = true; leitor();
+  log('=== EXPLORANDO MENSAGENS (40 s) ===');
+  enviar('0103');
+  for (let i = 40; i > 0; i--) { $('btExplorar').textContent = `📡 Explorando… ${i} s`; if (i % 10 === 0 && i < 40) enviar('0103'); await espera(1000); }
+  explorando = false; $('btExplorar').disabled = false; $('btExplorar').textContent = '📡 Explorar (40 s)';
+  const ks = Object.keys(explorados).sort();
+  if (!ks.length) { $('explorarRes').innerHTML = '❌ Nenhuma mensagem chegou.'; return; }
+  let html = '<table style="width:100%;border-collapse:collapse">';
+  for (const k of ks) {
+    const sig = SIGNIF[k] || SIGNIF[k.slice(0, 4)] || SIGNIF[k.slice(0, 2)] || '<b style="color:#ffd27a">desconhecida</b>';
+    const e = explorados[k];
+    let amostra = e.ex[0]; if (k.startsWith('0C')) amostra += ' → "' + decodificar(e.ex[0].slice(8)).replace(/[<>&]/g, '') + '"';
+    html += `<tr><td style="padding:4px 6px 4px 0;font-family:ui-monospace,monospace;vertical-align:top">${k}</td><td style="padding:4px 0">${sig} <small>(${e.n}×)</small><br><small style="font-family:ui-monospace,monospace;word-break:break-all">${amostra}</small></td></tr>`;
+    log(`EXPLORAR ${k}: ${e.n}× ex: ${e.ex.join(', ')}`);
+  }
+  $('explorarRes').innerHTML = html + '</table><p><small>Copie o registro e me mande.</small></p>';
 };
 
 $('btEnviar').onclick = () => enviar($('hexIn').value);
@@ -1007,7 +1081,7 @@ $('btConectar').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dispositivo && !dispositivo.gatt.connected) { tentativas = 0; reconectar(); } });
 conectarSozinho();
 if (!navigator.bluetooth) $('semBT').hidden = false;
-log('Versão 10/12 13:00. Toque em Conectar com o rádio ligado e o CarLive fechado.');
+log('Versão 10/12 13:20. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
