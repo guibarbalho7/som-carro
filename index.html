@@ -254,7 +254,7 @@
 
 <!-- ================= 4. LABORATÓRIO ================= -->
 <section class="pagina" id="pg-lab">
-  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 11:30</span></p>
+  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 11:45</span></p>
   <div class="grade g2">
     <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
@@ -394,7 +394,8 @@ async function conectar(todos) {
       ? { acceptAllDevices: true, optionalServices: EXTRAS }
       : { filters: [{ namePrefix: 'RS-2751' }, { services: [SERVICE] }], optionalServices: EXTRAS });
     log('Escolhido: ' + (dispositivo.name || '(sem nome)') + ' — id ' + dispositivo.id);
-    dispositivo.addEventListener('gattserverdisconnected', aoDesconectar);
+    prepararAparelho(dispositivo);
+    guardar('somcarro.aparelho', { id: dispositivo.id, nome: dispositivo.name || '' });
     await abrirGatt();
   } catch (e) {
     const msg = textoErro(e);
@@ -404,35 +405,79 @@ async function conectar(todos) {
   }
 }
 
+// Espera uma etapa no máximo "ms"; alguns navegadores deixam etapas presas para sempre
+function comTempo(promessa, ms, nome) {
+  return Promise.race([promessa, new Promise((_, rej) => setTimeout(() => rej(new Error(`${nome} demorou mais de ${ms / 1000} s`)), ms))]);
+}
+function prepararAparelho(d) {
+  if (d._preparado) return;
+  d._preparado = true;
+  d.addEventListener('gattserverdisconnected', aoDesconectar);
+}
+let conectando = false;
 async function abrirGatt() {
+  if (conectando) return;
+  conectando = true;
   status('Conectando…');
   let passo = '1. conectar';
   try {
     log('Passo 1: conectando…');
-    const gatt = await dispositivo.gatt.connect();
-    passo = '2. listar serviços';
-    log('Passo 2: lendo serviços…');
-    try {
-      const todos = await gatt.getPrimaryServices();
-      log('Serviços: ' + todos.map(s => curto(s.uuid)).join(', '));
-      await escutarTudo(todos);
-    } catch (e) { log('(não deu para listar todos: ' + textoErro(e) + ')'); }
-    passo = '3. serviço FFF0';
-    const serv = await gatt.getPrimaryService(SERVICE);
-    passo = '4. característica FFF1';
-    carac = await serv.getCharacteristic(CHAR);
+    const gatt = await comTempo(dispositivo.gatt.connect(), 12000, 'Conectar');
+    passo = '2. serviço FFF0';
+    const serv = await comTempo(gatt.getPrimaryService(SERVICE), 8000, 'Serviço FFF0');
+    passo = '3. característica FFF1';
+    carac = await comTempo(serv.getCharacteristic(CHAR), 8000, 'Canal FFF1');
     const p = carac.properties;
-    log('Passo 4 ok. FFF1 permite: ' + ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', '));
+    log('Passo 3 ok. FFF1 permite: ' + ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(', '));
     escutar(carac);
-    passo = '5. ativar notificações';
-    await ativarRecebimento();
   } catch (e) {
+    conectando = false;
+    status('Não conectou — toque em Conectar');
     throw new Error(`falhou no passo ${passo}: ${textoErro(e)}`);
   }
+  conectando = false; tentativas = 0;
+  // os comandos já funcionam a partir daqui
   status(dispositivo.name || 'Conectado', true);
   $('btConectar').textContent = 'Desconectar'; $('btConectar').classList.add('ligado');
   log('Conectado. Pedindo estado atual (sincronizar)…');
   setTimeout(() => enviar('0103'), 600); // o app original espera 1,5 s antes deste comando
+  // receber mensagens e listar canais ficam em segundo plano, com tempo limite
+  (async () => {
+    try { await comTempo(ativarRecebimento(), 8000, 'Ativar recebimento'); } catch (e) { log('Passo 4: ' + textoErro(e)); }
+    try {
+      const todos = await comTempo(dispositivo.gatt.getPrimaryServices(), 6000, 'Listar serviços');
+      log('Serviços: ' + todos.map(s => curto(s.uuid)).join(', '));
+      await comTempo(escutarTudo(todos), 10000, 'Escutar canais');
+    } catch (e) { log('(lista de canais: ' + textoErro(e) + ')'); }
+  })();
+}
+
+// ===== Reconexão automática =====
+let desconexaoManual = false, tentativas = 0, timerReconexao = null;
+async function reconectar() {
+  clearTimeout(timerReconexao);
+  if (!dispositivo || dispositivo.gatt.connected || conectando) return;
+  if (document.visibilityState !== 'visible') { timerReconexao = setTimeout(reconectar, 3000); return; }
+  tentativas++;
+  status(`Reconectando… (${tentativas})`);
+  try { await abrirGatt(); }
+  catch (e) {
+    log('Reconexão: ' + textoErro(e));
+    if (tentativas < 40) timerReconexao = setTimeout(reconectar, 4000);
+    else status('Rádio fora de alcance — toque em Conectar');
+  }
+}
+// Ao abrir o app: procura o rádio já autorizado antes e conecta sem pedir para escolher
+async function conectarSozinho() {
+  if (!navigator.bluetooth || !navigator.bluetooth.getDevices) { log('Este navegador não deixa reconectar sozinho (sem getDevices).'); return; }
+  try {
+    const lista = await navigator.bluetooth.getDevices();
+    const salvo = ler('somcarro.aparelho', null);
+    const d = lista.find(x => salvo && x.id === salvo.id) || lista.find(x => (x.name || '').startsWith('RS-2751'));
+    if (!d) { log('Nenhum rádio autorizado ainda: toque em Conectar uma vez.'); return; }
+    log('Rádio já autorizado encontrado: ' + (d.name || d.id) + '. Conectando sozinho…');
+    dispositivo = d; prepararAparelho(d); tentativas = 0; reconectar();
+  } catch (e) { log('Conexão automática indisponível: ' + textoErro(e)); }
 }
 
 // Escuta as mensagens do rádio. Navegadores diferentes (Edge, Bluefy) entregam o valor de jeitos diferentes.
@@ -513,6 +558,8 @@ function aoDesconectar() {
   carac = null; pararCiclo();
   status('Desconectado'); $('btConectar').textContent = 'Conectar'; $('btConectar').classList.remove('ligado');
   log('Desconectado.');
+  if (!desconexaoManual && dispositivo) { tentativas = 0; timerReconexao = setTimeout(reconectar, 2000); }
+  desconexaoManual = false;
 }
 
 function enviar(h) {
@@ -939,9 +986,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 manterAcesa();
 
 // ===== Início =====
-$('btConectar').onclick = () => (dispositivo && dispositivo.gatt.connected) ? dispositivo.gatt.disconnect() : conectar(false);
+$('btConectar').onclick = () => {
+  if (dispositivo && dispositivo.gatt.connected) { desconexaoManual = true; clearTimeout(timerReconexao); dispositivo.gatt.disconnect(); return; }
+  if (dispositivo && !conectando) { tentativas = 0; abrirGatt().catch(e => { log('ERRO: ' + textoErro(e)); conectar(false); }); return; }
+  conectar(false);
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dispositivo && !dispositivo.gatt.connected) { tentativas = 0; reconectar(); } });
+conectarSozinho();
 if (!navigator.bluetooth) $('semBT').hidden = false;
-log('Versão 10/12 11:30. Toque em Conectar com o rádio ligado e o CarLive fechado.');
+log('Versão 10/12 11:45. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
