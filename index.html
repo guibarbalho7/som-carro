@@ -150,7 +150,7 @@
       <span id="npFaixa">TOCANDO AGORA</span><span><span id="npModo" style="color:var(--dim);margin-right:8px"></span><span id="npTempo" style="color:var(--dim)"></span> <span style="color:var(--dim)">⤢</span></span></div>
     <div id="npNome" style="font-size:20px;font-weight:800;margin-top:4px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
     <div id="npExtra" hidden style="font-size:13px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
-    <div style="height:3px;background:var(--botao);border-radius:3px;margin-top:10px;overflow:hidden"><div id="npBarra" style="height:100%;width:0;background:var(--azul);transition:width .5s"></div></div>
+    <div id="npBarraFundo" hidden style="height:3px;background:var(--botao);border-radius:3px;margin-top:10px;overflow:hidden"><div id="npBarra" style="height:100%;width:0;background:var(--azul);transition:width .5s"></div></div>
   </button>
   <div class="cartao" style="padding:22px 16px 26px">
     <div class="remoto">
@@ -267,7 +267,7 @@
 
 <!-- ================= 4. LABORATÓRIO ================= -->
 <section class="pagina" id="pg-lab">
-  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 13:20</span></p>
+  <p style="margin:0 0 10px"><span class="chip">Versão 10/12 13:30</span></p>
   <div class="grade g2">
     <button id="btTodos">Buscar todos os aparelhos</button>
     <button id="btSync">Sincronizar</button>
@@ -502,7 +502,7 @@ function processar(v) {
   const h = hex(v);
   if (!h || h === ultimoProcessado) return;
   ultimoProcessado = h;
-  if (h === ultimoEnviado) return;
+  if (h === ultimoEnviado && !h.startsWith('0305')) return;
   recebidos++; tratar(v);
 }
 
@@ -592,6 +592,8 @@ function aoDesconectar() {
 
 function enviar(h) {
   const dados = typeof h === 'string' ? deHex(h) : h;
+  if (dados[0] === 3 && [1, 2, 5].includes(dados[1]) && typeof limparTextos === 'function') limparTextos(dados[1] === 5 ? (dados[2] << 8) + dados[3] : null);
+  if (dados[0] === 2 && [5, 6].includes(dados[1]) && typeof limparTextos === 'function') limparTextos(null);
   fila = fila.then(async () => {
     if (!carac) { log('(não conectado) ' + hex(dados)); return; }
     try {
@@ -665,9 +667,20 @@ function fecharRodadas() { for (let c = 0; c < 4; c++) fecharRodada(c); }
 function fecharRodada(campo) {
   const t = textos[campo];
   if (!t.rodada.length) return;
+  const conhecidos = new Set(t.rodadas.flat().map(c => c.p));
+  if (t.rodadas.length && t.rodada.length >= 2 && !t.rodada.some(c => conhecidos.has(c.p))) t.rodadas = [];
   t.rodadas.push(t.rodada); t.rodada = [];
   if (t.rodadas.length > 12) t.rodadas.shift();
   montar(campo);
+}
+// Troca de música pedida pelo app: limpa o nome para não misturar com o da música anterior
+function limparTextos(n) {
+  textos.forEach(t => { t.rodadas = []; t.rodada = []; t.valor = ''; t.completo = false; });
+  pedidosExtras = 0;
+  if (n) { faixaAtual = n; $('npFaixa').textContent = 'FAIXA ' + n; $('visorFaixa').textContent = 'FAIXA ' + n; }
+  $('npNome').textContent = '…'; $('npNome').style.opacity = .75; $('visorNome').textContent = '…';
+  // pede o nome ao rádio logo depois da troca
+  clearTimeout(timerPedido); timerPedido = setTimeout(() => { timerPedido = null; enviar('0103'); }, 1300);
 }
 function novaFaixa(n) {
   if (n === faixaAtual) return;
@@ -730,6 +743,8 @@ function mostrarTempo(pos, dur) {
   $('npTempo').textContent = t; $('visorTempo').textContent = t;
   const pct = dur ? Math.min(100, pos / dur * 100) + '%' : '0';
   $('npBarra').style.width = pct; $('visorBarra').style.width = pct;
+  if (dur) $('npBarraFundo').hidden = false;
+  $('visorBarra').parentElement.style.display = dur ? '' : 'none';
 }
 function mostrarModoRep(m) {
   const nomes = { 0: 'Repetir todas', 1: 'Introdução', 2: 'Repetir uma', 3: 'Aleatório' };
@@ -1081,7 +1096,7 @@ $('btConectar').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dispositivo && !dispositivo.gatt.connected) { tentativas = 0; reconectar(); } });
 conectarSozinho();
 if (!navigator.bluetooth) $('semBT').hidden = false;
-log('Versão 10/12 13:20. Toque em Conectar com o rádio ligado e o CarLive fechado.');
+log('Versão 10/12 13:30. Toque em Conectar com o rádio ligado e o CarLive fechado.');
 </script>
 </body>
 </html>
